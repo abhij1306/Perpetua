@@ -1,5 +1,5 @@
 // One folder of plain JSON files for each website, and one for the house.
-import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs'; import { join, dirname } from 'node:path';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, existsSync, rmSync, statSync } from 'node:fs'; import { join, dirname } from 'node:path';
 const read = (f, or) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : or);
 const write = (f, value) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(`${f}.new`, JSON.stringify(value)); renameSync(`${f}.new`, f); return value; };
 const RUN = /^\d{8}-\d{6}-[a-z]+$/;
@@ -8,6 +8,7 @@ export class Store {
   dir(domain) { if (!/^[a-z0-9.-]+\.[a-z0-9-]{2,}$/.test(domain ?? '') || domain.includes('..')) throw new Error('That is not a website address.'); return join(this.root, 'sites', domain); }
   read(domain, file, or) { return read(join(this.dir(domain), file), or); }
   write(domain, file, value) { return write(join(this.dir(domain), file), value); }
+  changed(domain, file) { try { return statSync(join(this.dir(domain), file)).mtimeMs; } catch { return 0; } }
   house(next) { const f = join(this.root, 'house.json'); return next ? write(f, next) : read(f, {}); }
   /** Why Claude can't be used at the moment, or nothing. */
   closed(next) { const f = join(this.root, 'closed.json'); return next === undefined ? read(f, null) : write(f, next); }

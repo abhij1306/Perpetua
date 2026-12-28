@@ -85,6 +85,15 @@ export async function crawl(domain, { max = 80, ignore = [], focus = [], open = 
   left.limit = lines.flat().length;
   return { domain, home: root, origin, at: new Date().toISOString(), robots, robots_of: texts, robots_state: robotsState, sitemap: map, pages: [...pages.values()], alias: Object.fromEntries([...alias].filter(([a, b]) => a !== b)), failed, not_crawled: left };
 }
+/** Opens a few pages of one website, with the same manners and the same reading as the full walk. */
+export async function glance(urls, domain, open = get) {
+  const rules = new Map(), alias = {}, pages = new Map(), failed = [], shut = [], rulesOf = (at) => { if (!rules.has(at)) rules.set(at, open(`${at}/robots.txt`).then((r) => (r.status === 200 && !/<html/i.test(r.html.slice(0, 400)) ? r.html : ''), () => '')); return rules.get(at); };
+  await Promise.all([...new Set(urls.map((u) => tidy(u)))].filter((u) => u && sameSite(u, domain)).slice(0, 20).map(async (u) => { try {
+    if (!allowed(await rulesOf(new URL(u).origin), 'Perpetua', new URL(u).pathname)) { shut.push(u); return; } const r = await open(u), url = tidy(r.url); if (url !== u) alias[u] = url;
+    if (r.status >= 400) failed.push({ url: u, why: `It answered ${r.status}.` }); else if (/html/i.test(r.type) && sameSite(url, domain)) pages.set(url, { url, status: r.status, ...readPage(r.html, url), whole: textFrom(r.html) });
+  } catch (e) { failed.push({ url: u, why: e.message.slice(0, 120) }); } }));
+  return { pages: [...pages.values()], alias, failed, not_crawled: { limit: 0, robots: shut } };
+}
 /** Pages a buyer or a search engine should find: they open, and they do not ask to be left out. */
 export const readable = (c) => c.pages.filter((p) => p.status === 200 && p.text !== undefined && !p.left_site);
 export const indexable = (c) => readable(c).filter((p) => !p.noindex && (!p.canonical || p.canonical === p.url));

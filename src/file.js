@@ -15,8 +15,8 @@ export class CaseFile {
   async linkRows() { const c = await this.crawl(); return (this.rows ??= linkMap(c)); }
   async own(question, most) { const c = await this.crawl(); return searchOwn(c, question, most, this.ix); }
   /** Asks the tracked questions, then opens the pages behind the lost answers. */
-  answers() { return once(this.doing, 'answers', async () => {
-    const had = this.saved.answers, only = had && this.ears.engines?.filter((e) => !had.some((r) => r.engine.startsWith(e))), more = had && !only?.length ? [] : await this.ears.round(this.who, this.site.questions, this.note, only), readings = [...(had ?? []), ...more]; if (had) this.note('listener', 'Uses the answers collected earlier today'); if (more.length && readings.some((r) => r.measured)) this.keep('answers', readings);
+  answers(engines) { return once(this.doing, 'answers', async () => {
+    const had = this.saved.answers, all = engines ?? this.ears.engines, only = had ? all?.filter((e) => !had.some((r) => r.engine.startsWith(e))) : engines, more = had && !only?.length ? [] : await this.ears.round(this.who, this.site.questions, this.note, only), readings = [...(had ?? []), ...more]; if (had) this.note('listener', 'Uses the answers collected earlier today'); if (more.length && readings.some((r) => r.measured)) this.keep('answers', readings);
     for (const r of readings.filter((x) => x.measured)) this.web.keep(`answer:${r.question}:${r.engine}`, r.answer);
     this.readings = readings; this.cited = await cited(this.web, readings, this.who, { note: this.note }); this.keep('cited', { date: this.site.today, pages: this.cited }); return readings;
   }); }
