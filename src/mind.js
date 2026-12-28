@@ -2,7 +2,7 @@
 import { call } from './connectors.js';
 const list = (v, d) => (v || d).split(',');
 /** Who thinks at each rank. Judgement gets the strongest model, routine work the cheapest. */
-export const CLAUDE = { lead: process.env.CLAUDE_LEAD || 'claude-opus-5-6', expert: process.env.CLAUDE_EXPERT || 'claude-sonnet-5-6', clerk: process.env.CLAUDE_CLERK || 'claude-haiku-5-5' };
+export const CLAUDE = { lead: process.env.CLAUDE_LEAD || 'claude-sonnet-5-6', expert: process.env.CLAUDE_EXPERT || 'claude-sonnet-5-6', clerk: process.env.CLAUDE_CLERK || 'claude-haiku-5-5' };
 const STRONG = list(process.env.LEAD_MODELS, 'gemini-3.5-flash,gemini-3-flash-preview,gemini-3.5-flash-lite'), LIGHT = list(process.env.CREW_MODELS, 'gemini-3.5-flash-lite,gemini-3.1-flash-lite');
 export const GEMINI = { lead: STRONG, expert: LIGHT, clerk: LIGHT };
 const EFFORT = { lead: 'medium', expert: 'medium', clerk: 'low' }, ROOM = { lead: 12_000, expert: 9000, clerk: 6000 }, WORTH = { lead: 0.6, expert: 0.3, clerk: 0.08 };
@@ -23,7 +23,7 @@ export class Mind {
   constructor({ claude, gemini, budget, purse, prefer = 'claude', send = call, pause = sleep, stopped = () => false, onClosed = () => {} }) { Object.assign(this, { claude, gemini, budget, purse, prefer, send, pause, stopped, onClosed, closed: null, spent: new Set(), rest: {}, used: {} }); }
   /** Which mind takes a new piece of work. Claude only starts what its budget can finish. */
   choose(rank) {
-    const c = this.claude && !this.closed && this.purse && this.purse.left() - (rank === 'lead' ? 0 : 0.7) >= WORTH[rank]; if (this.prefer === 'claude' && c) return 'claude';
+    const c = this.claude && !this.closed && this.purse && this.purse.left() - (rank === 'lead' ? 0 : 0.4) >= WORTH[rank]; if (this.prefer === 'claude' && c) return 'claude';
     if (this.gemini && (this.budget?.left('gemini') ?? 1) > 0) return 'gemini'; if (c) return 'claude';
     throw Object.assign(new Error(this.closed ? `${this.closed} Free Gemini has nothing left today either.` : this.claude || this.gemini ? "Today's allowance for thinking is used up." : 'Perpetua has no mind yet: connect Claude or Gemini to this Sprite.'), { code: 'budget' });
   }
@@ -31,7 +31,7 @@ export class Mind {
   async askClaude(rank, body) {
     const model = CLAUDE[rank], full = { model, max_tokens: ROOM[rank], thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: EFFORT[rank] }, cache_control: { type: 'ephemeral' }, ...body };
     for (let n = 0; ; n++) {
-      if (this.stopped()) throw new Stopped(); const settle = this.purse.hold(model, full, rank === 'lead' ? 0 : 0.7);
+      if (this.stopped()) throw new Stopped(); const settle = this.purse.hold(model, full, rank === 'lead' ? 0 : 0.4);
       try {
         const r = await this.send(`${this.claude}/v1/messages`, { body: full, headers: { 'anthropic-version': '2023-06-01' }, ms: 240_000 }); settle(r.usage ?? undefined); this.count(model);
         if (r.stop_reason === 'refusal') throw Object.assign(new Error('Claude declined this request.'), { status: 422 }); return r;
