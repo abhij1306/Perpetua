@@ -41,8 +41,8 @@ export class Ears {
   async claude(question) { const r = await this.mind.ask('claude', question); return { engine: 'claude memory', live: false, model: r.model, text: r.text, sources: [] }; }
   get engines() { return [this.wire && 'chatgpt', (this.wire || this.serpapi) && 'google', this.mind.gemini && 'gemini', this.mind.claude && 'claude'].filter(Boolean); }
   /** Asks every tracked question in the same words. A failed question is not measured, and never counts as "not named". */
-  async round(site, questions, note = () => {}) {
-    const out = [], { engines } = this;
+  async round(site, questions, note = () => {}, engines = this.engines) {
+    const out = [];
     for (const q of questions) await Promise.all(engines.flatMap((e) => Array.from({ length: this.wire && LIVE.includes(e) ? TWICE : 1 }, (_, n) => [e, n + 1])).map(async ([e, time]) => {
       if (time === 1) note('listener', `Asks ${{ chatgpt: 'ChatGPT', google: "Google's AI", gemini: 'Gemini', claude: 'Claude' }[e]}${this.wire && LIVE.includes(e) && TWICE > 1 ? ', twice' : ''}: ${q.text}`, 'step');
       try { const a = await this[e](q.text, { ...site, spare: time === 1 }); out.push({ question: q.id, text: q.text, engine: a.engine, model: a.model, time, measured: true, answer: a.text, sources: a.sources, ...score(a, site), ...(a.brands?.length ? { strangers: a.brands.filter((b) => ![site.name, ...(site.aliases ?? []), ...(site.competitors ?? [])].some((k) => names(b, k) || names(k, b))).slice(0, 12) } : {}) }); }

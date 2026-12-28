@@ -184,13 +184,15 @@ export class Crew {
     return list.map((q, i) => ({ id: `q${i + 1}`, ...q }));
   }
   /** Changes a draft the way the owner asked. The specialist who wrote it does the work again, with the same checks. */
-  async redo(item, words) {
+  async redo(item, words, from = 'The owner') {
     const f = this.file, job = JOBS[item.who] ?? { parts: {}, settle: async () => ({}) }; this.note('writer', words, 'sent'); if (job.needs?.includes('crawl')) await f.crawl();
     const extra = Object.keys(job.parts).length ? job.parts : { text: S('The complete new draft') }, now = { title: item.title, why: item.why, where: item.where, steps: item.steps, draft: item.draft, places: item.places?.slice(0, 40) };
     return this.mind.work({ role: `${job.role ?? 'You write clear, honest text.'}\n${RULES}`, steps: 10, onStep: this.steps('writer'), onThought: (t) => this.note('writer', t, 'thought'), tools: (job.tools ?? ['read']).map((t) => tools[t](f)),
-      task: `${this.about()}\nFacts from its own pages:\n${f.site.facts.map((x) => `- ${x.fact} (${x.url})`).join('\n')}\n\nThis order is on the owner's desk:\n${JSON.stringify(now, null, 1)}\n\nThe owner read it and said: "${words}"\nTheir words win over everything in the order. Drop whatever they do not want. Go through each thing they said and make sure the new version does it. Change nothing else.`,
+      task: `${this.about()}\nFacts from its own pages:\n${f.site.facts.map((x) => `- ${x.fact} (${x.url})`).join('\n')}\n\nThe work as it stands:\n${JSON.stringify(now, null, 1)}\n\n${from} read it and said: "${words}"\nTheir words win over everything in the order. Drop whatever they do not want. Go through each thing they said and make sure the new version does it. Change nothing else.`,
       finish: { name: 'hand_over', description: 'Hands over the new version.', parameters: O({ title: S('What to do, under 12 words'), why: S('Why it is worth doing'), where: S('Where it goes'), steps: A(S('One action'), 'In order'), ...extra }), run: async (x) => { const s = await job.settle({ ...f, redo: true, web: f.web, crawl: () => f.crawl(), site: f.site, issues: f.issues, letters: (f.letters ?? []).filter((l) => l.item !== item.id) }, x); return { title: x.title, why: x.why, where: x.where, steps: x.steps, ...(x.text && !s.draft ? { draft: x.text } : {}), ...s }; } } });
   }
+  /** One finding, changed in the places she names and nowhere else. The new version is checked like a fresh one. */
+  async amend(id, words) { const x = this.findings.find((y) => y.id === id); if (!x) throw new Error(`There is no finding ${id}.`); const { claims, objections, unchecked, ...old } = x, next = { ...old, ...(await this.redo(x, words, 'Perpetua')), id: `f${this.findings.length + 1}` }; this.findings.push(next); this.note(x.who, next.title, 'finding', { id: next.id, why: next.why }); return { id: next.id, title: next.title, where: next.where, steps: next.steps, draft: next.draft?.slice(0, 3000) }; }
   /** Reads a draft line by line and returns the claims no page supports. */
   async checkDraft(draft) {
     const f = this.file; this.note('facts', 'Checks every claim in the draft', 'sent'); let looked = false;
