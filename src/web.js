@@ -44,15 +44,23 @@ export const same = (url) => String(url).replace(/#.*$/, '').replace(/^http:/i, 
 export const domainOf = (u) => { try { return new URL(/^https?:/i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
 export const sameSite = (url, domain) => { const d = domainOf(url); return d === domain || d.endsWith(`.${domain}`); };
 
+/** Stands between two extracts of a page, so that no quote can run from one into the next. */
+const GAP = 'zzgapzz';
 export class Web {
-  constructor({ tavily, budget, fetchPage = get }) { Object.assign(this, { tavily, budget, fetchPage, seen: new Map() }); }
+  constructor({ exa, purse, tavily, budget, fetchPage = get, send = call }) { Object.assign(this, { exa, purse, tavily, budget, fetchPage, send, seen: new Map() }); }
   keep(url, text) { const k = same(url); this.seen.set(k, `${this.seen.get(k) ?? ''}\n${text}`); }
   text(url) { return this.seen.get(same(url)) ?? ''; }
+  /** Exa first: side by side it found the pages that take suggestions and competitors' own price pages, where Tavily found articles about them. */
   async search({ query, site }) {
-    if (!this.tavily) throw new Error('Web search is not connected.');
+    if (!this.exa && !this.tavily) throw new Error('Web search is not connected.');
+    if (this.exa) try { const l = await this.viaExa(query, site); if (l.length || !this.tavily) return l; } catch (e) { if (!this.tavily) throw e; }
     this.budget.spend('search');
-    const r = await call(`${this.tavily}/search`, { body: { query: String(query).slice(0, 380), max_results: 6, search_depth: 'basic', ...(site ? { include_domains: [domainOf(site)] } : {}) } });
+    const r = await this.send(`${this.tavily}/search`, { body: { query: String(query).slice(0, 380), max_results: 6, search_depth: 'basic', ...(site ? { include_domains: [domainOf(site)] } : {}) } });
     return (r.results ?? []).map((x) => { this.keep(x.url, `${x.title}\n${x.content}`); return { title: x.title, url: x.url, text: (x.content ?? '').slice(0, 500) }; });
+  }
+  async viaExa(query, site, most = 8) {
+    const settle = this.purse.hold(0.007), r = await this.send(`${this.exa}/search`, { body: { query: String(query).slice(0, 380), type: 'auto', numResults: most, contents: { highlights: true }, ...(site ? { includeDomains: [domainOf(site)] } : {}) } }); settle(r.costDollars?.total);
+    return (r.results ?? []).map((x) => { const bits = (x.highlights ?? []).flatMap((h) => h.split(/\s*(?:\.{3}|…)\s*/)).filter(Boolean); this.keep(x.url, [x.title, ...bits].join(`\n${GAP}\n`)); return { title: x.title, url: x.url, ...(x.publishedDate ? { published: x.publishedDate.slice(0, 10) } : {}), text: bits.join(' ... ').slice(0, 900) }; });
   }
   async read({ url, from = 0 }) {
     const p = await this.fetchPage(url), text = /html|text|json|xml/.test(p.type) ? textFrom(p.html) : '';

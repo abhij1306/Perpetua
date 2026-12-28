@@ -20,18 +20,20 @@ export function misfit(schema, v, at = 'input') {
 }
 
 export class Mind {
-  constructor({ claude, gemini, budget, purse, prefer = 'claude', send = call, pause = sleep, stopped = () => false, onClosed = () => {} }) { Object.assign(this, { claude, gemini, budget, purse, prefer, send, pause, stopped, onClosed, closed: null, spent: new Set(), rest: {}, used: {} }); }
+  constructor({ claude, gemini, budget, purse, prefer = 'claude', reserve = 0.4, send = call, pause = sleep, stopped = () => false, onClosed = () => {} }) { Object.assign(this, { claude, gemini, budget, purse, prefer, reserve, send, pause, stopped, onClosed, closed: null, spent: new Set(), rest: {}, used: {} }); }
+  /** Money kept back for the end of a run: the lead's decision, and the checks (`last`) without which nothing reaches the owner. */
+  kept(rank, last) { return rank === 'lead' || last ? 0 : this.reserve; }
   /** Which mind takes a new piece of work. Claude only starts what its budget can finish. */
-  choose(rank) {
-    const c = this.claude && !this.closed && this.purse && this.purse.left() - (rank === 'lead' ? 0 : 0.4) >= WORTH[rank]; if (this.prefer === 'claude' && c) return 'claude';
+  choose(rank, last) {
+    const c = this.claude && !this.closed && this.purse && this.purse.left() - this.kept(rank, last) >= (last ? 0.1 : WORTH[rank]); if (this.prefer === 'claude' && c) return 'claude';
     if (this.gemini && (this.budget?.left('gemini') ?? 1) > 0) return 'gemini'; if (c) return 'claude';
     throw Object.assign(new Error(this.closed ? `${this.closed} Free Gemini has nothing left today either.` : this.claude || this.gemini ? "Today's allowance for thinking is used up." : 'Perpetua has no mind yet: connect Claude or Gemini to this Sprite.'), { code: 'budget' });
   }
   count(model) { this.used[model] = (this.used[model] ?? 0) + 1; }
-  async askClaude(rank, body) {
+  async askClaude(rank, body, last) {
     const model = CLAUDE[rank], full = { model, max_tokens: ROOM[rank], thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: EFFORT[rank] }, cache_control: { type: 'ephemeral' }, ...body };
     for (let n = 0; ; n++) {
-      if (this.stopped()) throw new Stopped(); const settle = this.purse.hold(model, full, rank === 'lead' ? 0 : 0.4);
+      if (this.stopped()) throw new Stopped(); const settle = this.purse.hold(model, full, this.kept(rank, last));
       try {
         const r = await this.send(`${this.claude}/v1/messages`, { body: full, headers: { 'anthropic-version': '2023-06-01' }, ms: 240_000 }); settle(r.usage ?? undefined); this.count(model);
         if (r.stop_reason === 'refusal') throw Object.assign(new Error('Claude declined this request.'), { status: 422 }); return r;
@@ -65,11 +67,11 @@ export class Mind {
     const { content, model } = await this.askGemini('clerk', { contents: [{ role: 'user', parts: [{ text: prompt }] }] }); return { model, text: content.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('\n').trim() };
   }
   /** Keeps one conversation going in the form its model expects. Nothing said is ever edited, only added to. */
-  talk(kind, rank, role, task, tools, thought) {
+  talk(kind, rank, role, task, tools, thought, last) {
     if (kind === 'claude') {
       const messages = [{ role: 'user', content: task }], defs = tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters }));
       return {
-        next: async () => { const r = await this.askClaude(rank, { system: role, tools: defs, messages }); messages.push({ role: 'assistant', content: r.content }); for (const b of r.content) if (b.type === 'thinking' && b.thinking) thought(b.thinking); return { calls: r.stop_reason === 'max_tokens' ? [] : r.content.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, args: b.input ?? {} })), all: r.content.filter((b) => b.type === 'tool_use'), text: r.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n') }; },
+        next: async () => { const r = await this.askClaude(rank, { system: role, tools: defs, messages }, last); messages.push({ role: 'assistant', content: r.content }); for (const b of r.content) if (b.type === 'thinking' && b.thinking) thought(b.thinking); return { calls: r.stop_reason === 'max_tokens' ? [] : r.content.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, args: b.input ?? {} })), all: r.content.filter((b) => b.type === 'tool_use'), text: r.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n') }; },
         answer: (turn, back, more) => { const by = new Map(back.map((b) => [b.id, b])); messages.push({ role: 'user', content: [...turn.all.map((t) => { const b = by.get(t.id); return { type: 'tool_result', tool_use_id: t.id, content: b ? (typeof b.result === 'string' ? b.result : JSON.stringify(b.result)) : 'Cut off before it ran. Send it again, shorter.', ...(b?.bad || !b ? { is_error: true } : {}) }; }), ...(more ? [{ type: 'text', text: more }] : [])] }); },
       };
     }
@@ -87,8 +89,8 @@ export class Mind {
   async work(job) {
     const at = { step: 0 }; try { return await this.loop(job, at); } catch (e) { if (e.code !== 'closed' || !this.gemini || (job.rank === 'lead' && at.step > 0)) throw e; return this.loop(job, at); } // Claude shut mid-way: Gemini starts the errand again
   }
-  async loop({ rank = 'expert', role, task, tools, finish, steps = 10, onStep = () => {}, onThought = () => {}, aside = () => '' }, at) {
-    const all = [...tools, finish], talk = this.talk(this.choose(rank), rank, role, task, all, onThought);
+  async loop({ last, rank = 'expert', role, task, tools, finish, steps = 10, onStep = () => {}, onThought = () => {}, aside = () => '' }, at) {
+    const all = [...tools, finish], talk = this.talk(this.choose(rank, last), rank, role, task, all, onThought, last);
     for (let n = 0; n < steps; n++) {
       at.step = n; const turn = await talk.next(), left = steps - n - 1; let done;
       const back = await Promise.all(turn.calls.map(async (c) => {

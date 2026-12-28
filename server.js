@@ -1,4 +1,4 @@
-// Two doors to the same desk. 8080 is for visitors: they read the websites the owner made public, and may ask about one website at the counter (src/walkin.js), which never uses Claude.
+// Two doors to the same desk. 8080 is for visitors: they read the websites the owner made public, and may ask about one website at the counter (src/walkin.js), which has small purses of its own.
 // 3000 is the owner's: Fly.io lets only the organization's admins through to it, so there is no password here.
 import http from 'node:http'; import { readFileSync, readdirSync } from 'node:fs';
 import { Desk, words } from './src/desk.js'; import { WalkIns } from './src/walkin.js';
