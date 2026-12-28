@@ -55,7 +55,7 @@ function errand(x, i, run) {
 }
 const proofs = (list) => list.map((e) => h('div.proof', null, h('div', null, e.claim), h('q', null, e.quote), /^https?:/.test(e.url) ? away(e.url) : h('small', null, 'From the answer itself')));
 const proofBox = (list, k) => { const d = h('details', { open: S.open.has(`${k}p`) }, h('summary.more', null, `The proof (${list.length})`), proofs(list)); d.addEventListener('toggle', () => (d.open ? S.open.add(`${k}p`) : S.open.delete(`${k}p`))); return d; };
-const status = { proposed: 'Waiting for you', approved: 'Approved, not live yet', live: 'Live', refused: 'Refused' };
+const status = { proposed: (S.view.owner ? 'Waiting for you' : 'Waiting for the owner'), approved: 'Approved, not live yet', live: 'Live', refused: 'Refused' };
 function slipCard(id, text) { const w = S.file?.work.find((x) => x.id === id); return h('button.index', { type: 'button', onclick: () => showOrder(id) }, h('div.top', null, h('span', null, `Order ${id.slice(1)}${w ? ` · ${who(w.who).job}` : ''}`), h('span', null, w ? status[w.status] : 'On your desk')), h('strong', null, w?.title ?? text), w ? w.reason ?? w.why : null); }
 const showOrder = (id) => { S.tab = 'orders'; S.order = id; S.box = null; pane('folder'); folder(true); };
 const counter = () => { Object.assign(S, { domain: null, file: null, run: null, walk: null, order: null }); pane('wire'); draw(); };
