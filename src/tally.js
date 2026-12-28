@@ -1,10 +1,10 @@
-// The Scorekeeper: compares answers from before a fix went live with answers after it. Sums only, no opinions.
+// The Bookkeeper: compares answers from before a fix went live with answers after it. Sums only, no opinions.
 const DAY = 864e5, days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 const share = (rows) => { const m = rows.filter((r) => r.measured); return { named: m.filter((r) => r.named).length, of: m.length, rate: m.length ? m.filter((r) => r.named).length / m.length : null }; };
 /** history: [{ date, readings }], oldest first. Uses the last 3 mornings before the fix and the last 3 so far. */
 export function compare(fix, history, today) {
   const age = days(fix.live_on, today), before = history.filter((h) => h.date <= fix.live_on).slice(-3), after = history.filter((h) => h.date > fix.live_on).slice(-3);
-  const engines = [...new Set(history.flatMap((h) => h.readings.map((r) => r.engine)))], hit = (r) => fix.target_questions.includes(r.question);
+  const engines = [...new Set(history.flatMap((h) => h.readings.map((r) => r.engine)))], hit = (r) => (fix.questions ?? []).includes(r.question);
   const rows = engines.map((engine) => { const pick = (set, aim) => share(set.flatMap((h) => h.readings).filter((r) => r.engine === engine && hit(r) === aim)); return { engine, target: { before: pick(before, true), after: pick(after, true) }, others: { before: pick(before, false), after: pick(after, false) } }; });
   let verdict = 'too early', why = `Live for ${age} day${age === 1 ? '' : 's'}. The first verdict comes after 7 days.`;
   if (age >= 7 && (before.length < 3 || after.length < 3)) { verdict = 'not enough readings'; why = `A fair comparison needs 3 mornings before and 3 after. There are ${before.length} and ${after.length}.`; }

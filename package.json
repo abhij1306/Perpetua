@@ -1,7 +1,7 @@
 {
   "name": "auntie",
-  "version": "0.1.0",
-  "description": "A daily answer engine optimization (AEO) agent. Auntie leads a crew of specialist agents, and a person approves every fix.",
+  "version": "0.2.0",
+  "description": "An AEO and SEO agent for any website. Auntie leads ten specialist agents, and a person approves every change.",
   "type": "module",
   "license": "MIT",
   "private": true,

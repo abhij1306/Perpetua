@@ -11,7 +11,7 @@ export class Budget {
   read() { try { const u = JSON.parse(readFileSync(this.file, 'utf8')); if (u.day === this.today()) return u; } catch { /* first use today */ } return { day: this.today() }; }
   left(kind) { return Math.max(0, this.caps[kind] - (this.read()[kind] ?? 0)); }
   spend(kind) {
-    const u = this.read(); if ((u[kind] ?? 0) >= this.caps[kind]) throw Object.assign(new Error(`Today's ${kind} allowance is used up (${this.caps[kind]}).`), { code: 'budget' });
+    const u = this.read(); if ((u[kind] ?? 0) >= this.caps[kind]) throw Object.assign(new Error(`Today's ${kind} allowance is used up (${this.caps[kind]}).`), { code: kind === 'gemini' ? 'budget' : 'spent' });
     u[kind] = (u[kind] ?? 0) + 1; mkdirSync(dirname(this.file), { recursive: true }); writeFileSync(this.file, JSON.stringify(u));
   }
 }

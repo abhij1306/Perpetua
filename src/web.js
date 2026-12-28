@@ -15,18 +15,18 @@ export async function publicUrl(raw, find = lookup) {
   return u;
 }
 export async function get(raw, { hops = 5, agent = UA, max = 3_000_000 } = {}) {
-  let u = await publicUrl(raw);
+  let u = await publicUrl(raw), first = 0; const began = Date.now(), via = [];
   for (let n = 0; n <= hops; n++) {
     const res = await fetch(u, { redirect: 'manual', headers: { 'user-agent': agent, accept: 'text/html,text/plain,*/*' }, signal: AbortSignal.timeout(20_000) });
-    const to = res.headers.get('location');
-    if (res.status >= 300 && res.status < 400 && to) { u = await publicUrl(new URL(to, u).href); continue; }
+    const to = res.headers.get('location'); first ||= res.status;
+    if (res.status >= 300 && res.status < 400 && to) { via.push(u.href); u = await publicUrl(new URL(to, u).href); continue; }
     let size = 0; const parts = []; for await (const c of res.body ?? []) { size += c.length; if (size > max) break; parts.push(c); }
-    return { url: u.href, status: res.status, type: res.headers.get('content-type') ?? '', html: Buffer.concat(parts).toString('utf8') };
+    return { url: u.href, status: res.status, type: res.headers.get('content-type') ?? '', html: Buffer.concat(parts).toString('utf8'), first, via, ms: Date.now() - began, header_robots: res.headers.get('x-robots-tag') ?? '' };
   }
   throw new Error('Too many redirects.');
 }
 const names = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', copy: '©', reg: '®', trade: '™' };
-const decode = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => { try { return e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)) : names[e] ?? m; } catch { return m; } });
+export const decode = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => { try { return e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)) : names[e] ?? m; } catch { return m; } });
 export function textFrom(html) {
   return decode(html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<(\/?(p|div|li|h[1-6]|tr|section|article|br|ul|ol|table|header|footer|main|nav|dt|dd|button|a))\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[ \t\r\f\v]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').trim();
 }

@@ -1,25 +1,34 @@
-// Two doors to the same desk. 8080 is for visitors: read only, and only websites the owner made public.
+// Two doors to the same desk. 8080 is for visitors: read only, only websites the owner made public, and nothing there can start a run or spend money.
 // 3000 is the owner's: Fly.io lets only the organization's admins through to it, so there is no password here.
-import http from 'node:http'; import { readFileSync } from 'node:fs';
-import { Desk } from './src/desk.js'; import { FAMILY, LEAD } from './src/theme.js';
+import http from 'node:http'; import { readFileSync, readdirSync } from 'node:fs';
+import { Desk, words } from './src/desk.js';
+const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', woff2: 'font/woff2' }, ROOT = new URL('./public/', import.meta.url), FILES = new Set(readdirSync(ROOT, { recursive: true }).map(String));
 export function handler(desk, owner) {
-  const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
-  const acts = { '/api/meet': (b) => desk.meet(b.address ?? '', b.hint), '/api/morning': (b) => desk.morning(b.domain), '/api/answer': (b) => desk.answer(b.domain, b.id, b.answer, b.words), '/api/edit': (b) => desk.edit(b.domain, b) };
+  const acts = {
+    meet: (b) => desk.meet(b.address ?? '', b.hint).id, ask: (b) => desk.ask(b.domain, b.text).id, review: (b) => desk.review(b.domain).id, check: (b) => desk.check(b.domain).id, stop: () => desk.stop(),
+    act: (b) => { const r = desk.act(b.domain, b.id, b.what, b.words); return b.what === 'change' ? r.id : undefined; }, letter: (b) => { desk.letter(b.domain, b.id, b.status); }, settings: async (b) => { if (b.house) await desk.changeHouse(b.house); if (b.site) desk.change(b.domain, b.site); }, mark: (b) => { desk.mark(b.domain, b); },
+    everyone: () => { desk.everyone().catch(console.error); },
+  };
   return async (req, res) => {
-    const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data:" }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
+    const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type === 'font/woff2' ? type : `${type}; charset=utf-8`, 'cache-control': type === 'font/woff2' ? 'max-age=604800' : 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
     try {
-      const path = new URL(req.url, 'http://x').pathname;
-      if (req.method === 'GET') { if (path === '/health') return send(200, { ok: true }); if (path === '/api/view') return send(200, { ...desk.view(owner), family: FAMILY, lead: LEAD }); const f = files[path]; return f ? send(200, readFileSync(new URL(`./public/${f[0]}`, import.meta.url)), f[1]) : send(404, { error: 'Nothing here.' }); }
-      if (req.method !== 'POST' || !owner || !acts[path] && path !== '/api/everyone') return send(404, { error: 'Nothing here.' });
+      const { pathname: path, searchParams: q } = new URL(req.url, 'http://x');
+      if (req.method === 'GET') {
+        if (path === '/health') return send(200, { ok: true });
+        if (path === '/api/view') return send(200, desk.view(owner)); if (path === '/api/words') return send(200, words);
+        if (path === '/api/rounds' && owner) return send(200, { rounds: !!desk.rounds, result: desk.result });
+        if (path === '/api/open') return send(200, desk.open(owner, q.get('domain'))); if (path === '/api/run') return send(200, desk.watch(owner, q.get('domain'), q.get('id'), +q.get('since') || 0));
+        const f = path === '/' ? 'index.html' : path.slice(1); return FILES.has(f) ? send(200, readFileSync(new URL(f, ROOT)), TYPES[f.split('.').pop()]) : send(404, { error: 'Nothing here.' });
+      }
+      const act = path.startsWith('/api/') && Object.hasOwn(acts, path.slice(5)) && acts[path.slice(5)]; if (req.method !== 'POST' || !owner || !act) return send(404, { error: 'Nothing here.' });
       if (!/^application\/json/.test(req.headers['content-type'] ?? '') || !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'])) return send(403, { error: 'Only from this page.' });
-      let raw = ''; for await (const c of req) { raw += c; if (raw.length > 20_000) return send(413, { error: 'Too long.' }); }
-      if (path === '/api/everyone') { if (desk.job) throw new Error('Auntie is busy.'); desk.everyone().catch(console.error); return send(200, { ok: true }); }
-      acts[path](JSON.parse(raw || '{}')); send(200, { ok: true });
+      let raw = ''; for await (const c of req) { raw += c; if (raw.length > 40_000) return send(413, { error: 'Too long.' }); }
+      const run = await act(JSON.parse(raw || '{}')); send(200, { ok: true, run });
     } catch (e) { send(400, { error: e.message }); }
   };
 }
 const DOORS = { visitors: [8080, false], owner: [3000, true] };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const desk = new Desk(); // two processes share the files, and only the owner's runs jobs
-  for (const d of process.env.DOOR ? [process.env.DOOR] : Object.keys(DOORS)) { const [port, owner] = DOORS[d]; http.createServer(handler(desk, owner)).listen(port, '0.0.0.0', () => console.log(`Auntie's ${d} door is open on ${port}`)); }
+  const desk = new Desk(), doors = process.env.DOOR ? [process.env.DOOR] : Object.keys(DOORS); if (doors.includes('owner')) desk.tidy(); // two programs share the files, and only the owner's writes them
+  for (const d of doors) { const [port, owner] = DOORS[d]; http.createServer(handler(desk, owner)).listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Auntie's ${d} door is open`)); }
 }

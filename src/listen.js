@@ -1,7 +1,6 @@
 // Asking AI what a buyer would ask, and scoring the answer. The scoring is plain code, so two mornings are always compared the same way.
 import { call } from './connectors.js';
 import { domainOf, sameSite } from './web.js';
-import { CREW } from './mind.js';
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const names = (text, name) => !!name && new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, 'iu').test(text);
 export function score(answer, site) {
@@ -20,15 +19,17 @@ export class Ears {
     const text = r.reconstructed_markdown || flat(r.text_blocks); if (!text) throw new Error(r.error || 'Google gave no AI answer to this question.');
     return { engine: 'google', live: true, text, sources: [...new Set((r.references ?? []).map((x) => x.link).filter(Boolean))] };
   }
-  /** Gemini without web access: what the model remembers. It cites nothing. */
-  async gemini(question) { const r = await this.mind.ask([CREW[0]], question); return { engine: 'gemini memory', live: false, model: r.model, text: r.text, sources: [] }; }
+  /** Gemini and Claude without web access: what the model remembers. They cite nothing. */
+  async gemini(question) { const r = await this.mind.ask('gemini', question); return { engine: 'gemini memory', live: false, model: r.model, text: r.text, sources: [] }; }
+  async claude(question) { const r = await this.mind.ask('claude', question); return { engine: 'claude memory', live: false, model: r.model, text: r.text, sources: [] }; }
+  get engines() { return [this.serpapi && 'google', this.mind.gemini && 'gemini', this.mind.claude && 'claude'].filter(Boolean); }
   /** Asks every tracked question in the same words. A failed question is not measured, and never counts as "not named". */
   async round(site, questions, note = () => {}) {
-    const out = [], engines = this.serpapi ? ['google', 'gemini'] : ['gemini'];
+    const out = [], { engines } = this;
     for (const q of questions) await Promise.all(engines.map(async (e) => {
-      note('listener', `Asks ${e === 'google' ? "Google's AI" : 'Gemini'}: ${q.text}`);
-      try { const a = await this[e](q.text, site); out.push({ question: q.id, text: q.text, engine: a.engine, measured: true, answer: a.text, sources: a.sources, ...score(a, site) }); }
-      catch (err) { if (err.code === 'quota') throw err; out.push({ question: q.id, text: q.text, engine: e === 'google' ? 'google' : 'gemini memory', measured: false, why: err.message.slice(0, 200) }); }
+      note('listener', `Asks ${{ google: "Google's AI", gemini: 'Gemini', claude: 'Claude' }[e]}: ${q.text}`, 'step');
+      try { const a = await this[e](q.text, site); out.push({ question: q.id, text: q.text, engine: a.engine, model: a.model, measured: true, answer: a.text, sources: a.sources, ...score(a, site) }); }
+      catch (err) { if (err.code === 'stopped') throw err; out.push({ question: q.id, text: q.text, engine: e === 'google' ? e : `${e} memory`, measured: false, why: err.message.slice(0, 200) }); }
     }));
     return out;
   }
