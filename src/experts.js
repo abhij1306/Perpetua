@@ -167,7 +167,8 @@ export class Crew {
     }
     this.reports.push({ who, answer: r.answer }); const ids = kept.map((x) => { x.id = this.next(); this.findings.push(x); tell(who, x.title, 'finding', { id: x.id, why: x.why }); return x.id; });
     tell(who, r.answer, 'report', { evidence: r.evidence, could_not_check: r.could_not_check });
-    return { ...r, ...(dropped.length ? { left_out: dropped } : {}), findings: kept.map((x, i) => ({ id: ids[i], title: x.title, why: x.why, where: x.where, effort: x.effort, impact: x.impact, questions: x.questions, draft: x.draft?.slice(0, 1500), swaps: x.swaps })) };
+    const met = f.readings ? [...new Set([...r.evidence.map((e) => e.url), ...kept.flatMap((x) => [...x.evidence.map((e) => e.url), ...(String(x.where).match(/https?:\/\/[^\s)"'<>]+/g) ?? [])])].filter((u) => /^https?:/.test(u) && !sameSite(u, f.site.domain)).map(domainOf))].slice(0, 12) : [], quoted = met.map((d) => `${d}: ${((n) => (n ? `in ${n} answer${n === 1 ? '' : 's'}` : 'in none'))(f.readings.filter((x) => x.measured && x.sources.some((s) => sameSite(s, d))).length)}`);
+    return { ...r, ...(dropped.length ? { left_out: dropped } : {}), ...(met.length ? { cited_by_ai_today: `Counted by code. ${quoted.join('; ')}. Never tell the owner that AI cites a site that is in none.` } : {}), findings: kept.map((x, i) => ({ id: ids[i], title: x.title, why: x.why, where: x.where, effort: x.effort, impact: x.impact, questions: x.questions, draft: x.draft?.slice(0, 1500), swaps: x.swaps })) };
   }
   /** Meets a business for the first time: what it is, who buys, who it competes with. */
   async learn(domain, hint = '') {
