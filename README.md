@@ -65,7 +65,7 @@ You need a Sprite and connectors on it: **Claude or Gemini** (or both), **Exa** 
 SPRITES_TOKEN=... scripts/deploy.sh my-sprite
 ```
 
-That starts two services. `http` (8080) is for visitors: they read the websites you made public, and can put one question about any website at the walk-in counter. The counter asks the real ChatGPT and Google, uses only the smallest Claude, spends from small purses of its own that the owner's work can't touch and that can't touch the owner's, and forgets each inquiry after an hour. `desk` (3000) is yours: Fly.io lets only your organization's admins in.
+That starts two services. `http` (8080) is for visitors: they read the examples in `data/shown`, which is a desk of its own, and can put one question about any website at the walk-in counter. The counter asks the real ChatGPT and Google, uses only the smallest Claude, spends from small purses of its own that the owner's work can't touch and that can't touch the owner's, and forgets each inquiry after an hour. It never opens your files. `desk` (3000) is yours: Fly.io lets only your organization's admins in.
 
 | Purse | For you | For visitors |
 |---|---|---|

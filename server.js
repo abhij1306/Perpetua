@@ -1,7 +1,7 @@
-// Two doors to the same desk. 8080 is for visitors: they read the websites the owner made public, and may ask about one website at the counter (src/walkin.js), which has small purses of its own.
+// Two doors to the same desk. 8080 is for visitors: they read the examples in data/shown, and may ask about one website at the counter (src/walkin.js), which has small purses of its own.
 // 3000 is the owner's: Fly.io lets only the organization's admins through to it, so there is no password here.
 import http from 'node:http'; import { gzip } from 'node:zlib'; import { createHash } from 'node:crypto'; import { readFileSync, readdirSync } from 'node:fs';
-import { Desk, words } from './src/desk.js'; import { WalkIns } from './src/walkin.js';
+import { join } from 'node:path'; import { Desk, words } from './src/desk.js'; import { WalkIns } from './src/walkin.js';
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', woff2: 'font/woff2' }, ROOT = new URL('./public/', import.meta.url), FILES = new Set(readdirSync(ROOT, { recursive: true }).map(String));
 /** The page's own files are read and packed once. Their mark changes with a deploy, so a browser asks again but rarely downloads again. */
 const PACKED = new Map(), packed = async (f) => { if (!PACKED.has(f)) { const raw = readFileSync(new URL(f, ROOT)); PACKED.set(f, { raw, small: /woff2$/.test(f) ? null : await zip(raw), mark: `"${createHash('sha1').update(raw).digest('hex').slice(0, 16)}"` }); } return PACKED.get(f); }, zip = (b) => new Promise((ok, no) => gzip(b, (e, x) => (e ? no(e) : ok(x))));
@@ -36,6 +36,10 @@ export function handler(desk, owner, walkins) {
 }
 const DOORS = { visitors: [8080, false], owner: [3000, true] };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const desk = new Desk(), doors = process.env.DOOR ? [process.env.DOOR] : Object.keys(DOORS); if (doors.includes('owner')) desk.tidy(); // two programs share the files, and only the owner's writes them
-  for (const d of doors) { const [port, owner] = DOORS[d]; Object.assign(http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, handler(desk, owner, owner ? null : new WalkIns({ root: desk.store.root, main: desk.budget }))), { maxConnections: 300 }).listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Perpetua's ${d} door is open`)); }
+  const desk = new Desk(), home = desk.store.root, doors = process.env.DOOR ? [process.env.DOOR] : Object.keys(DOORS); if (doors.includes('owner')) desk.tidy(); // two programs share the files, and only the owner's writes them
+  for (const d of doors) {
+    const [port, owner] = DOORS[d], here = owner ? desk : new Desk({ root: join(home, 'shown') }); // strangers get a desk of their own that holds only the examples, so the owner's files are out of reach
+    const server = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, handler(here, owner, owner ? null : new WalkIns({ root: home, main: desk.budget }))); server.maxConnections = 300;
+    server.listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Perpetua's ${d} door is open`));
+  }
 }
