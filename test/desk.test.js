@@ -50,7 +50,12 @@ test('stopping keeps what is done, and a word sent during a run reaches her', as
   d.ask('oak.example', 'Again'); d.stop(); const r = await d.finished; assert.equal(r.problem, 'Stopped by you.'); assert.equal(d.work('oak.example').length, 1);
 });
 test('with no money left she says so, and loses nothing', async () => { const d = desk(script()); await d.changeHouse({ claude_usd: 0 }); d.ask('oak.example', 'Fix my links'); const r = await d.finished; assert.ok(r.later); assert.match(r.problem, /allowance/); });
-test('changing the daily time moves the Sprite\'s clock', async () => { const d = desk(script()); await d.changeHouse({ run_at: '08:30' }); assert.deepEqual(d.env_calls.at(-2), ['automation', 'update', 'morning', '--cron', '0 3 * * *']); });
+test('nothing runs by itself until the owner switches the schedule on, and off means off', async () => {
+  const d = desk(script()); assert.equal(d.house().run_days, 'never'); d.tidy(); await d.changeHouse({ run_at: '08:30' }); await d.changeHouse({ claude_usd: 3 }); assert.equal(d.env_calls, undefined);
+  await d.everyone('clock'); assert.equal(d.store.runs('oak.example').length, 0); assert.deepEqual(d.result, ['The schedule is off.']); d.review('oak.example'); await d.finished; assert.equal(d.store.runs('oak.example').length, 1);
+  await d.changeHouse({ run_days: 'all' }); assert.deepEqual(d.env_calls, [['automation', 'update', 'morning', '--cron', '0 3 * * *'], ['automation', 'resume', 'morning']]); await d.changeHouse({ run_days: 'never' }); assert.deepEqual(d.env_calls.at(-1), ['automation', 'pause', 'morning']);
+  const calls = [], fresh = desk(script()); fresh.env = async (...a) => { calls.push(a[1]); return a[1] === 'update' ? { problem: 'not found' } : {}; }; await fresh.changeHouse({ run_days: 'work' }); assert.deepEqual(calls, ['update', 'create']);
+});
 test('visitors only look: nothing private, nothing to press', async () => {
   const d = desk(script()), s = http.createServer(handler(d, false)); await new Promise((r) => s.listen(0, r)); const at = `http://localhost:${s.address().port}`, get = async (p) => { const r = await fetch(at + p); return { code: r.status, body: await r.text() }; };
   assert.equal((await get('/api/open?domain=oak.example')).code, 400); d.mark('oak.example', { public: true }); d.change('oak.example', { guidance: 'secret rule' }); const o = await get('/api/open?domain=oak.example'); assert.equal(o.code, 200); assert.ok(!o.body.includes('secret rule')); d.ask('oak.example', 'secret job'); const job = await d.finished, after = await get('/api/open?domain=oak.example'); assert.ok(!/secret|"usd"|"goal"/.test(after.body), 'log'); assert.equal((await get(`/api/run?domain=oak.example&id=${job.id}`)).code, 400);
@@ -62,7 +67,7 @@ test('when the Claude account is shut she says so, and free Gemini stands in', a
   d.ask('oak.example', 'Fix my links'); const r = await d.finished; assert.equal(r.problem, undefined); assert.equal(r.reply, 'One order.'); assert.equal(asked, 1); assert.ok(r.events.some((e) => /opens again on 2027-01-01/.test(e.text))); assert.match(d.view(true).closed, /spending limit/); assert.equal(d.purse.read().total, 0);
 });
 test('a run her own alarm started is marked, and one the owner started is not', async () => {
-  const d = desk(script()); await d.everyone('clock'); assert.ok(d.store.runs('oak.example').find((r) => r.kind === 'review').woken); d.ask('oak.example', 'Fix my links'); await d.finished; assert.equal(d.store.runs('oak.example').find((r) => r.kind === 'ask').woken, undefined);
+  const d = desk(script()); await d.changeHouse({ run_days: 'all' }); await d.everyone('clock'); assert.ok(d.store.runs('oak.example').find((r) => r.kind === 'review').woken); d.ask('oak.example', 'Fix my links'); await d.finished; assert.equal(d.store.runs('oak.example').find((r) => r.kind === 'ask').woken, undefined);
 });
 test('keyword research maps real searches to pages, and refuses made-up ones', async () => {
   const turns = { lead: 0, kw: 0 }, row = (search, pages) => ({ search, pages, thin: false, why: 'Buyers type it.', ask: 'Which shop sells good desks for small homes?' }), figure = (keyword, v) => ({ keyword, keyword_info: { search_volume: v }, keyword_properties: { keyword_difficulty: 20 } });

@@ -2,7 +2,7 @@
 
 People ask AI what to buy, and AI names somebody else. Perpetua finds out why, and what to do about it.
 
-She works for any website, with eleven specialists and one short list of fixes. Give her an address. She reads the site, works out its buyers and competitors, and picks the questions buyers ask. After that she does a full review every morning, and any job you give her in your own words. They come back with proof, a second opinion argues against them, and what survives reaches you as a fix with the finished words in it. You approve, send back or refuse.
+She works for any website, with eleven specialists and one short list of fixes. Give her an address. She reads the site, works out its buyers and competitors, and picks the questions buyers ask. After that she does a full review or any job you give her in your own words, whenever you ask. She can also review on a schedule, if you switch that on. They come back with proof, a second opinion argues against them, and what survives reaches you as a fix with the finished words in it. You approve, send back or refuse.
 
 She is an answer engine optimization (AEO) and SEO agent that runs on a [Fly.io Sprite](https://fly.io/sprites).
 
@@ -24,13 +24,13 @@ Perpetua is the lead agent. She decides who goes out and with what question, sen
 | Brand facts | Asks AI about you, and compares with your own pages |
 | Customer voice | Forums and reviews |
 
-Around them, code puts your buyers' questions to the real ChatGPT and Google's AI, twice each, because one answer is luck. A second model, the Sceptic, argues against every fix. Code also writes down your place on Google when a fix is written, checks whether it is live on your site, and looks every week at what moved since.
+Around them, code puts your buyers' questions to the real ChatGPT and Google's AI, twice each, because one answer is luck. A second model, the Sceptic, argues against every fix. Code also writes down your place on Google when a fix is written, checks whether it is live on your site, and looks at what moved since, at most once a week.
 
 ## Her page
 
 On the left, on yellow, she tells you what she found, in one sentence and a row of dots: one dot for every answer an AI gave, filled when it named that company. On the right is the work: the fix to do first, with the old words crossed out and the new ones under them, ready to approve, send back or refuse.
 
-The other tabs hold every fix, the AI answers word for word, searches, site health, links, letters, her own work step by step from the real run, and settings. You can write to her while she works. Change the goal, the specialists, competitors, questions, market, tone, house rules, pages, daily time and spending cap in the settings, or tell her and she changes them herself.
+The other tabs hold every fix, the AI answers word for word, searches, site health, links, letters, her own work step by step from the real run, and settings. You can write to her while she works. Change the goal, the specialists, competitors, questions, market, tone, house rules, pages, schedule and spending cap in the settings, or tell her and she changes them herself.
 
 ## What keeps her honest
 
@@ -44,7 +44,7 @@ The other tabs hold every fix, the AI answers word for word, searches, site heal
 
 ## What it costs
 
-Claude does the judging, and a full review costs about $2. Before each call the most it could cost is set aside, so two caps can't be passed: a daily one in the settings ($4 to start) and a total (`CLAUDE_TOTAL_USD`, $50). When Claude's money runs out, or if you choose so, free Gemini takes over with weaker judgement. If nothing is left in the middle of a job, the findings are kept with their proof, and she starts from there next time. DataForSEO and Exa have purses of their own. A question to ChatGPT or Google's AI costs $0.004.
+Claude does the judging, and a full review costs about $2. Before each call the most it could cost is set aside, so two caps can't be passed: a daily one in the settings ($4 to start) and a total (`CLAUDE_TOTAL_USD`, $50). When Claude's money runs out, or if you choose so, free Gemini takes over with weaker judgement. If nothing is left in the middle of a job, the findings are kept with their proof, and she starts from there the next time you send her out. DataForSEO and Exa have purses of their own. A question to ChatGPT or Google's AI costs $0.004.
 
 ## Limits
 
@@ -71,11 +71,7 @@ That starts two services. `http` (8080) is for visitors: they read the websites 
 | SerpApi questions | `GOOGLE_A_DAY`, `GOOGLE_IN_ALL` | `VISITOR_GOOGLE_A_DAY`, `VISITOR_GOOGLE_IN_ALL` |
 | Inquiries | | `WALKINS_A_DAY`, and six a day for one visitor |
 
-For the daily run, add an automation inside the Sprite. The settings page moves its clock:
-
-```sh
-sprite-env automation create morning --cron "30 1 * * *" --exec --timeout 3600 --after sleep_if_woken -- node /home/sprite/perpetua/scripts/morning.js
-```
+Nothing runs by itself. To have her review on a schedule, switch it on under Settings and pick the days and the time. That sets an automation on the Sprite, which wakes it, runs the review and lets it sleep again. A deploy or a restart never switches it on.
 
 Tests need no keys: `npm test`. Names and character are all in `src/theme.js`.
 
