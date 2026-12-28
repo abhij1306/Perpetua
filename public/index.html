@@ -4,15 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffc93c">
 <title>Perpetua</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
 </head>
-<body data-pane="wire">
-<section id="say" aria-label="Perpetua"><header><b>Perpetua</b></header><div class="speech still"><h1>One moment.</h1></div></section>
-<main id="room">
-  <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
-  <section id="wire" aria-label="My work" tabindex="-1"></section>
-  <section id="folder" aria-label="What I found"></section>
+<body data-side="shut" data-open="no">
+<main id="say" aria-label="Your talk with Perpetua">
+  <header><b>Perpetua</b></header>
+  <section id="thread" aria-live="polite"><h1>One moment.</h1></section>
+  <form id="slip" autocomplete="off" hidden></form>
 </main>
-<form id="slip" autocomplete="off"></form>
-<dialog id="menu" aria-label="Websites and past work"></dialog>
+<aside id="side" aria-label="Her files"></aside>
+<dialog id="menu" aria-label="Websites and spending"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
 <noscript>This page needs JavaScript.</noscript>
 <script type="module" src="app.js"></script>

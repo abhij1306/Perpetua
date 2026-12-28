@@ -7,7 +7,7 @@ const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 
 const PACKED = new Map(), packed = async (f) => { if (!PACKED.has(f)) { const raw = readFileSync(new URL(f, ROOT)); PACKED.set(f, { raw, small: /woff2$/.test(f) ? null : await zip(raw), mark: `"${createHash('sha1').update(raw).digest('hex').slice(0, 16)}"` }); } return PACKED.get(f); }, zip = (b) => new Promise((ok, no) => gzip(b, (e, x) => (e ? no(e) : ok(x))));
 export function handler(desk, owner, walkins) {
   const acts = {
-    meet: (b) => desk.meet(b.address ?? '', b.hint).id, ask: (b) => desk.ask(b.domain, b.text).id, review: (b) => desk.review(b.domain).id, check: (b) => desk.check(b.domain).id, listen: (b) => desk.listen(b.domain).id, verify: (b) => desk.verify(b.domain, b.id), take: (b) => desk.take(b.domain, b.n), stop: () => desk.stop(),
+    meet: (b) => desk.meet(b.address ?? '', b.hint).id, ask: (b) => desk.ask(b.domain, b.text).id, review: (b) => desk.review(b.domain).id, check: (b) => desk.check(b.domain).id, listen: (b) => desk.listen(b.domain).id, verify: (b) => desk.verify(b.domain, b.id), agree: async (b) => { await desk.agree(b.domain, b.run, b.n, !!b.yes); }, take: (b) => desk.take(b.domain, b.n), stop: () => desk.stop(),
     act: (b) => { const r = desk.act(b.domain, b.id, b.what, b.words); return b.what === 'change' ? r.id : undefined; }, letter: (b) => { desk.letter(b.domain, b.id, b.status); }, settings: async (b) => { if (b.house) await desk.changeHouse(b.house); if (b.site) desk.change(b.domain, b.site); }, mark: (b) => { desk.mark(b.domain, b); },
     everyone: (b) => { desk.everyone(b?.by).catch(console.error); },
   };

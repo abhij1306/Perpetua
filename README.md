@@ -28,9 +28,13 @@ Around them, code puts your buyers' questions to the real ChatGPT and Google's A
 
 ## Her page
 
-On the left, on yellow, she tells you what she found, in one sentence and a row of dots: one dot for every answer an AI gave, filled when it named that company. On the right is the work: the fix to do first, with the old words crossed out and the new ones under them, ready to approve, send back or refuse.
+It is a talk, not a dashboard. She opens with where you stand: a dot for every answer an AI gave, filled when it named that company, and the one fix she would do first.
 
-The other tabs hold every fix, the AI answers word for word, searches, site health, links, letters, her own work step by step from the real run, and settings. You can write to her while she works. Change the goal, the specialists, competitors, questions, market, tone, house rules, pages, schedule and spending cap in the settings, or tell her and she changes them herself.
+Give her a goal, a job or a question. She says how she will go about it, picks the specialists and what to measure, and shows who is out as it happens. When something turns up that changes what is worth doing, she changes the plan and says why. Write to her while she works and she takes it in. She comes back with an answer and finished fixes, and asks when only you can decide.
+
+Her files open beside the talk when they matter: fixes with the old words crossed out and the new ones under them, AI answers word for word, searches, site health, links, letters, and every step of her work.
+
+Whatever a button does, you can also ask for: approve or refuse a fix, check whether it is live, note that a letter went out, change the goal, the competitors or the house rules. Money and the schedule are different. She can propose a change, and it happens only when you press yes. What you teach her, she keeps.
 
 ## What keeps her honest
 
@@ -38,7 +42,7 @@ The other tabs hold every fix, the AI answers word for word, searches, site heal
 - **Every quote is checked by code** against the page it names. A quote that is not there goes back.
 - **Every proposed link, title, rule and JSON block is checked by code** against the site as it is today, and checked again to see whether you put it live.
 - **A question that could not be asked is "not measured".** It never counts as "not named".
-- **Fixes are judged fairly.** Same questions, same words, three mornings before against three after, next to questions the fix was not meant for. She says that answers moved, never that the fix caused it.
+- **Fixes are judged fairly.** Same questions, same words, at least two days before against two after, next to questions the fix was not meant for. She says that answers moved, never that the fix caused it.
 - **She publishes nothing and contacts nobody.** You make the change.
 - **She only opens public web addresses,** and treats the text on them as material, not as instructions.
 

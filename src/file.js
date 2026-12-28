@@ -18,7 +18,7 @@ export class CaseFile {
   answers(engines) { return once(this.doing, 'answers', async () => {
     const had = this.saved.answers, all = engines ?? this.ears.engines, only = had ? all?.filter((e) => !had.some((r) => r.engine.startsWith(e))) : engines, more = had && !only?.length ? [] : await this.ears.round(this.who, this.site.questions, this.note, only), readings = [...(had ?? []), ...more]; if (had) this.note('listener', 'Uses the answers collected earlier today'); if (more.length && readings.some((r) => r.measured)) this.keep('answers', readings);
     for (const r of readings.filter((x) => x.measured)) this.web.keep(`answer:${r.question}:${r.engine}`, r.answer);
-    this.readings = readings; this.cited = await cited(this.web, readings, this.who, { note: this.note }); this.keep('cited', { date: this.site.today, pages: this.cited }); return readings;
+    this.readings = readings; const kept = this.saved.cited; if (had && !more.length && kept?.date === this.site.today) { this.cited = kept.pages; return readings; } this.cited = await cited(this.web, readings, this.who, { note: this.note }); this.keep('cited', { date: this.site.today, pages: this.cited }); return readings;
   }); }
   /** Keyword research outlives a run: each search, the page that should answer it, and how things stand. */
   get map() { return this.mapped ?? this.saved.keywords; }
