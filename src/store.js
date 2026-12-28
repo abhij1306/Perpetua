@@ -9,6 +9,8 @@ export class Store {
   read(domain, file, or) { return read(join(this.dir(domain), file), or); }
   write(domain, file, value) { return write(join(this.dir(domain), file), value); }
   house(next) { const f = join(this.root, 'house.json'); return next ? write(f, next) : read(f, {}); }
+  /** Why Claude can't be used at the moment, or nothing. */
+  closed(next) { const f = join(this.root, 'closed.json'); return next === undefined ? read(f, null) : write(f, next); }
   waiting(next) { const f = join(this.root, 'waiting.json'); return next ? write(f, next) : read(f, []); }
   sites() { const d = join(this.root, 'sites'); return existsSync(d) ? readdirSync(d).map((x) => this.read(x, 'site.json')).filter(Boolean) : []; }
   site(domain) { const s = this.read(domain, 'site.json'); if (!s) throw new Error('There is no file on that website yet.'); return s; }

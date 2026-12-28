@@ -41,7 +41,7 @@ It opens into a workspace, not a report. In the middle is the wire: what each in
 
 ## What it costs
 
-Claude does the judging, and a full review costs about $2. Before each call the most it could cost is set aside, so two caps can't be passed: a daily one in the settings ($4 to start) and a total (`CLAUDE_TOTAL_USD`, $50). When Claude's money runs out, or if you choose so, free Gemini takes over with weaker judgement. Visitors can't start anything or spend anything.
+Claude does the judging, and a full review costs about $2. Before each call the most it could cost is set aside, so two caps can't be passed: a daily one in the settings ($4 to start) and a total (`CLAUDE_TOTAL_USD`, $40). When Claude's money runs out, or if you choose so, free Gemini takes over with weaker judgement. Visitors can't start anything or spend anything.
 
 ## Limits
 
@@ -58,7 +58,7 @@ You need a Sprite and connectors on it: **Claude or Gemini** (or both), **SerpAp
 SPRITES_TOKEN=... scripts/deploy.sh my-sprite
 ```
 
-That starts two services. `http` (8080) is for visitors: read only, and only websites you made public. `desk` (3000) is yours: Fly.io lets only your organization's admins in.
+That starts two services. `http` (8080) is for visitors: they read the websites you made public, and can put one question about any website at the walk-in counter. The counter never uses Claude, has its own small daily allowance (`WALKINS_A_DAY`, `VISITOR_GEMINI_A_DAY`, `VISITOR_GOOGLE_A_DAY`), and forgets each inquiry after an hour. `desk` (3000) is yours: Fly.io lets only your organization's admins in.
 
 For the daily run, add an automation inside the Sprite. The settings page moves its clock:
 

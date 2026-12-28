@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'; im
 // US dollars for a million tokens: read, written, read from cache. Writing to the cache costs a quarter more than reading.
 export const PRICES = { 'claude-opus-5-6': [4, 20, 0.2], 'claude-sonnet-5-6': [2, 10, 0.1], 'claude-haiku-5-5': [0.5, 2.5, 0.05] }; // Haiku costs less for short prompts; the higher price is counted
 export class Purse {
-  constructor(file, { total = +(process.env.CLAUDE_TOTAL_USD || 50), aDay = () => 4, today = () => new Date().toISOString().slice(0, 10) } = {}) { Object.assign(this, { file, total, aDay, today, held: 0 }); }
+  constructor(file, { total = +(process.env.CLAUDE_TOTAL_USD || 40), aDay = () => 4, today = () => new Date().toISOString().slice(0, 10) } = {}) { Object.assign(this, { file, total, aDay, today, held: 0 }); }
   read() { try { return JSON.parse(readFileSync(this.file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { total: 0, days: {}, models: {} }; throw e; } } // a damaged file stops spending
   left() { const u = this.read(); return Math.max(0, Math.min(this.total - u.total, this.aDay() - (u.days[this.today()] ?? 0)) - this.held); }
   hold(model, body, reserve = 0) {

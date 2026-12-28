@@ -20,12 +20,12 @@ export function misfit(schema, v, at = 'input') {
 }
 
 export class Mind {
-  constructor({ claude, gemini, budget, purse, prefer = 'claude', send = call, pause = sleep, stopped = () => false }) { Object.assign(this, { claude, gemini, budget, purse, prefer, send, pause, stopped, spent: new Set(), rest: {}, used: {} }); }
+  constructor({ claude, gemini, budget, purse, prefer = 'claude', send = call, pause = sleep, stopped = () => false, onClosed = () => {} }) { Object.assign(this, { claude, gemini, budget, purse, prefer, send, pause, stopped, onClosed, closed: null, spent: new Set(), rest: {}, used: {} }); }
   /** Which mind takes a new piece of work. Claude only starts what its budget can finish. */
   choose(rank) {
-    const c = this.claude && this.purse && this.purse.left() - (rank === 'lead' ? 0 : 0.7) >= WORTH[rank]; if (this.prefer === 'claude' && c) return 'claude';
+    const c = this.claude && !this.closed && this.purse && this.purse.left() - (rank === 'lead' ? 0 : 0.7) >= WORTH[rank]; if (this.prefer === 'claude' && c) return 'claude';
     if (this.gemini && (this.budget?.left('gemini') ?? 1) > 0) return 'gemini'; if (c) return 'claude';
-    throw Object.assign(new Error(this.claude || this.gemini ? "Today's allowance for thinking is used up." : 'Perpetua has no mind yet: connect Claude or Gemini to this Sprite.'), { code: 'budget' });
+    throw Object.assign(new Error(this.closed ? `${this.closed} Free Gemini has nothing left today either.` : this.claude || this.gemini ? "Today's allowance for thinking is used up." : 'Perpetua has no mind yet: connect Claude or Gemini to this Sprite.'), { code: 'budget' });
   }
   count(model) { this.used[model] = (this.used[model] ?? 0) + 1; }
   async askClaude(rank, body) {
@@ -36,6 +36,7 @@ export class Mind {
         const r = await this.send(`${this.claude}/v1/messages`, { body: full, headers: { 'anthropic-version': '2023-06-01' }, ms: 240_000 }); settle(r.usage ?? undefined); this.count(model);
         if (r.stop_reason === 'refusal') throw Object.assign(new Error('Claude declined this request.'), { status: 422 }); return r;
       } catch (e) { settle(e.status ? null : undefined); // no status means the reply was lost, so the full amount is counted
+        if (/usage limits|credit balance|billing/i.test(e.message)) { const until = /access on ([\d-]+) at ([\d:]+) UTC/.exec(e.message); if (!this.closed) this.onClosed((this.closed = `The Claude account has reached its own spending limit${until ? `, and opens again on ${until[1]} at ${until[2]} UTC` : ''}.`)); throw Object.assign(new Error(this.closed), { code: 'closed' }); }
         if (n < 3 && (e.status === 429 || e.status >= 500)) { await this.pause(4000 * 2 ** n); continue; } throw e; }
     }
   }
@@ -83,17 +84,20 @@ export class Mind {
    * tools: [{ name, description, parameters, run }]. `finish.run` may throw to send the work back with the reason.
    * `aside` can hand it something new to hear between steps, such as a word from the owner.
    */
-  async work({ rank = 'expert', role, task, tools, finish, steps = 10, onStep = () => {}, onThought = () => {}, aside = () => '' }) {
+  async work(job) {
+    const at = { step: 0 }; try { return await this.loop(job, at); } catch (e) { if (e.code !== 'closed' || !this.gemini || (job.rank === 'lead' && at.step > 0)) throw e; return this.loop(job, at); } // Claude shut mid-way: Gemini starts the errand again
+  }
+  async loop({ rank = 'expert', role, task, tools, finish, steps = 10, onStep = () => {}, onThought = () => {}, aside = () => '' }, at) {
     const all = [...tools, finish], talk = this.talk(this.choose(rank), rank, role, task, all, onThought);
     for (let n = 0; n < steps; n++) {
-      const turn = await talk.next(), left = steps - n - 1; let done;
+      at.step = n; const turn = await talk.next(), left = steps - n - 1; let done;
       const back = await Promise.all(turn.calls.map(async (c) => {
         const tool = all.find((t) => t.name === c.name);
         try {
           if (this.stopped()) throw new Stopped(); if (!tool) throw new Error(`There is no tool called ${c.name}.`); if (left < 2 && tool !== finish && n > steps - 3) throw new Error(`No time left for that. Call ${finish.name} now with what you have.`);
           const wrong = misfit(tool.parameters, c.args); if (wrong) throw new Error(`${wrong}.`);
           onStep(c.name, c.args); const result = await tool.run(c.args); if (tool === finish) done = { value: result }; return { ...c, result: result ?? 'Done.' };
-        } catch (e) { if (['quota', 'budget', 'stopped', 'fatal'].includes(e.code)) throw e; onStep('problem', { tool: c.name, why: e.message.slice(0, 300) }); return { ...c, result: { problem: e.message }, bad: true }; }
+        } catch (e) { if (['quota', 'budget', 'stopped', 'closed'].includes(e.code)) throw e; onStep('problem', { tool: c.name, why: e.message.slice(0, 300) }); return { ...c, result: { problem: e.message }, bad: true }; }
       }));
       if (done) return done.value; const word = aside();
       talk.answer(turn, back, [word, !turn.calls.length ? `Use a tool, or call ${finish.name} to finish.` : '', left === 3 ? `Three steps are left. Finish with ${finish.name} soon.` : ''].filter(Boolean).join('\n\n'));

@@ -1,5 +1,5 @@
 // Reading the open web. Every page an agent reads is kept for the morning, so quotes can be checked against it later.
-import { lookup } from 'node:dns/promises';
+import { lookup } from 'node:dns/promises'; import dns from 'node:dns'; import http from 'node:http'; import https from 'node:https'; import zlib from 'node:zlib';
 import { isIP } from 'node:net';
 import { call } from './connectors.js';
 const UA = 'Perpetua/0.2 (AEO agent; reads public pages)';
@@ -14,14 +14,23 @@ export async function publicUrl(raw, find = lookup) {
   if (!ips.length || ips.some(inside)) throw new Error('That address is not on the public web.');
   return u;
 }
+/** Checks the address again at the moment of connecting, so a name can't point somewhere else after it was checked. */
+const guarded = (host, o, done) => dns.lookup(host, { ...o, all: true }, (e, list) => { if (e) return done(e); if (!list.length || list.some((x) => inside(x.address))) return done(new Error('That address is not on the public web.')); o.all ? done(null, list) : done(null, list[0].address, list[0].family); });
+function open1(u, headers, ms, max) {
+  return new Promise((ok, no) => {
+    const proxied = !!process.env.NODE_USE_ENV_PROXY, req = (u.protocol === 'http:' ? http : https).get(u, { headers: { ...headers, 'accept-encoding': 'gzip, br' }, ...(proxied ? {} : { lookup: guarded }) }, (res) => {
+      const enc = res.headers['content-encoding'], out = enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : enc === 'gzip' ? res.pipe(zlib.createGunzip()) : res; let size = 0; const parts = [], end = () => { clearTimeout(clock); ok({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }); req.destroy(); };
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) return end(); out.on('data', (c) => { size += c.length; if (size > max) return end(); parts.push(c); }).on('end', end).on('error', no); res.on('error', no);
+    }), clock = setTimeout(() => req.destroy(new Error('The page took too long.')), ms); req.on('error', (e) => { clearTimeout(clock); no(e); });
+  });
+}
 export async function get(raw, { hops = 5, agent = UA, max = 3_000_000 } = {}) {
   let u = await publicUrl(raw), first = 0; const began = Date.now(), via = [];
   for (let n = 0; n <= hops; n++) {
-    const res = await fetch(u, { redirect: 'manual', headers: { 'user-agent': agent, accept: 'text/html,text/plain,*/*' }, signal: AbortSignal.timeout(20_000) });
-    const to = res.headers.get('location'); first ||= res.status;
+    const res = await open1(u, { 'user-agent': agent, accept: 'text/html,text/plain,*/*' }, 20_000, max);
+    const to = res.headers.location; first ||= res.status;
     if (res.status >= 300 && res.status < 400 && to) { via.push(u.href); u = await publicUrl(new URL(to, u).href); continue; }
-    let size = 0; const parts = []; for await (const c of res.body ?? []) { size += c.length; if (size > max) break; parts.push(c); }
-    return { url: u.href, status: res.status, type: res.headers.get('content-type') ?? '', html: Buffer.concat(parts).toString('utf8'), first, via, ms: Date.now() - began, header_robots: res.headers.get('x-robots-tag') ?? '' };
+    return { url: u.href, status: res.status, type: res.headers['content-type'] ?? '', html: res.body.toString('utf8'), first, via, ms: Date.now() - began, header_robots: res.headers['x-robots-tag'] ?? '' };
   }
   throw new Error('Too many redirects.');
 }
