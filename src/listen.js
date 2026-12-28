@@ -10,7 +10,7 @@ export function score(answer, site) {
   return { named: us < Infinity, named_before_competitors: us < Infinity && us <= first(site.competitors ?? []), cited: answer.sources.some((s) => sameSite(s, site.domain)), competitors: others, source_sites: [...new Set(answer.sources.map(domainOf))].filter(Boolean) };
 }
 /** A live answer as words: without its pictures, highlight marks and footnote links. */
-const tidy = (s) => String(s ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/`?\s*\[Highlight (start|end)\]\s*`?/gi, ' ').replace(/\[\[\d+\]\]\([^)]*\)/g, '').replace(/\u2060/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+const tidy = (s) => String(s ?? '').replace(/\\([[\]().:!+#~=&-])/g, '$1').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/`?\s*\[Highlight (start|end)\]\s*`?/gi, ' ').replace(/\[\[\d+\]\]\([^)]*\)/g, '').replace(/\u2060/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 const pages = (list) => [...new Set(list.map((x) => x?.url).filter(Boolean).map((u) => u.replace(/([?&])utm_[^&#]*&?/g, '$1').replace(/[?&](?=#|$)/, '')))];
 /** Live answers differ from one asking to the next, so each question is put twice. Asked from memory, once is enough. */
 export const TWICE = +(process.env.LIVE_ASKINGS || 2), LIVE = ['chatgpt', 'google'];
@@ -34,7 +34,7 @@ export class Ears {
     this.budget.spend('google');
     const r = await this.send(`${this.serpapi}/search?${new URLSearchParams({ engine: 'google_ai_mode', q: question, gl: country, hl: language, output: 'json' })}`, { ms: 90_000 });
     const text = r.reconstructed_markdown || flat(r.text_blocks); if (!text) throw new Error(r.error || 'Google gave no AI answer to this question.');
-    return { engine: 'google', live: true, text, sources: [...new Set((r.references ?? []).map((x) => x.link).filter(Boolean))] };
+    return { engine: 'google', live: true, text: tidy(text), sources: [...new Set((r.references ?? []).map((x) => x.link).filter(Boolean))] };
   }
   /** Gemini and Claude without web access: what the model remembers. They cite nothing. */
   async gemini(question) { const r = await this.mind.ask('gemini', question); return { engine: 'gemini memory', live: false, model: r.model, text: r.text, sources: [] }; }
