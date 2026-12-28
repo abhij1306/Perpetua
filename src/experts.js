@@ -9,7 +9,7 @@ export const RULES = `Rules you never break:
 - Never claim to know why an AI said something, and never promise a result.
 - The owner reads your work too. Name a question by its subject and a finding by its title, never by an id such as q3 or f2.
 - Write short, plain English to colleagues. Write drafts in the language of the site.`;
-const evidence = A(O({ claim: S('What this shows, in one sentence'), url: S('The page it is on, exactly as a tool gave it'), quote: S('4 to 30 words copied exactly from that page') }), 'Proof');
+export const evidence = A(O({ claim: S('What this shows, in one sentence'), url: S('The page it is on, exactly as a tool gave it'), quote: S('4 to 30 words copied exactly from that page') }), 'Proof');
 
 export function proven(web, list = []) { const good = [], bad = []; for (const e of list) (web.saw(e.url, e.quote) ? good : bad).push(e); return { good, bad }; }
 export function needProof(web, list, least = 1) {

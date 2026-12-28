@@ -44,6 +44,11 @@ test('a job from the owner becomes an order, an approval, and proof that it is l
   assert.throws(() => d.act('oak.example', w.id, 'refuse', ''), /Say why/); d.act('oak.example', w.id, 'approve'); assert.throws(() => d.act('oak.example', w.id, 'approve'), /does not fit/);
   const home = PAGES['https://oak.example/']; PAGES['https://oak.example/'] = home.replace('care for solid wood', '<a href="/care">care for solid wood</a>'); d.check('oak.example'); await d.finished; PAGES['https://oak.example/'] = home; assert.equal(d.item('oak.example', w.id).status, 'live');
 });
+test('what an answer rests on is looked up by code, and made-up words are sent back once', async () => {
+  let n = 0; const real = { claim: 'The care page is offered on the front page', url: 'https://oak.example/', quote: 'how to care for solid wood' }, fake = { ...real, quote: 'we are the best desk maker alive' };
+  const d = desk(async (b) => [['search_own_site', { words: 'solid wood care' }], ['answer', { text: 'The front page.', next: [], proof: [fake, real] }], ['answer', { text: 'The front page.', next: [], proof: [fake, real] }]][n++]); d.ask('oak.example', 'Which page?'); const r = await d.finished;
+  assert.equal(n, 3); assert.deepEqual(r.proof, [real]); assert.ok(r.events.some((e) => e.type === 'reply' && e.proof.length === 1));
+});
 test('stopping keeps what is done, and a word sent during a run reaches her', async () => {
   let go; const gate = new Promise((r) => (go = r)), inner = script(); let heard = false, n = 0; const d = desk(async (b) => { if (n++ === 0) await gate; heard ||= /Skip the blog/.test(last(b)); return inner(b); });
   d.ask('oak.example', 'Fix my links'); d.ask('oak.example', 'Skip the blog'); go(); await d.finished; assert.ok(heard);
