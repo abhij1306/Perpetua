@@ -69,4 +69,4 @@ sprite-env automation create morning --cron "30 1 * * *" --exec --timeout 3600 -
 
 Tests need no keys: `npm test`. Names and character are all in `src/theme.js`.
 
-MIT licence. The approach to choosing buyer questions, comparing runs and grading site problems draws on [CiteLadder Skills](https://github.com/abhij1306/CiteLadder-skills) (MIT). The code here is new.
+MIT licence.
