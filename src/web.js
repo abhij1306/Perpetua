@@ -2,7 +2,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { call } from './connectors.js';
-const UA = 'Auntie/0.1 (AEO agent; reads public pages)';
+const UA = 'Perpetua/0.2 (AEO agent; reads public pages)';
 const inside = (ip) => /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])|22[4-9]|2[3-5]\d)\./.test(ip.replace(/^::ffff:/i, '')) || /^(::1?$|f[cd]|fe[89ab]|ff)/i.test(ip);
 
 /** Only public web addresses. Agents choose what to open, so this Sprite's own services must be out of reach. */

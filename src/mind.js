@@ -25,7 +25,7 @@ export class Mind {
   choose(rank) {
     const c = this.claude && this.purse && this.purse.left() - (rank === 'lead' ? 0 : 0.7) >= WORTH[rank]; if (this.prefer === 'claude' && c) return 'claude';
     if (this.gemini && (this.budget?.left('gemini') ?? 1) > 0) return 'gemini'; if (c) return 'claude';
-    throw Object.assign(new Error(this.claude || this.gemini ? "Today's allowance for thinking is used up." : 'Auntie has no mind yet: connect Claude or Gemini to this Sprite.'), { code: 'budget' });
+    throw Object.assign(new Error(this.claude || this.gemini ? "Today's allowance for thinking is used up." : 'Perpetua has no mind yet: connect Claude or Gemini to this Sprite.'), { code: 'budget' });
   }
   count(model) { this.used[model] = (this.used[model] ?? 0) + 1; }
   async askClaude(rank, body) {

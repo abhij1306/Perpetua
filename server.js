@@ -30,5 +30,5 @@ export function handler(desk, owner) {
 const DOORS = { visitors: [8080, false], owner: [3000, true] };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const desk = new Desk(), doors = process.env.DOOR ? [process.env.DOOR] : Object.keys(DOORS); if (doors.includes('owner')) desk.tidy(); // two programs share the files, and only the owner's writes them
-  for (const d of doors) { const [port, owner] = DOORS[d]; http.createServer(handler(desk, owner)).listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Auntie's ${d} door is open`)); }
+  for (const d of doors) { const [port, owner] = DOORS[d]; http.createServer(handler(desk, owner)).listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Perpetua's ${d} door is open`)); }
 }

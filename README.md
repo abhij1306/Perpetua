@@ -1,6 +1,6 @@
-# Auntie
+# Perpetua
 
-People ask AI what to buy, and AI names somebody else. Auntie finds out why, and what to do about it.
+People ask AI what to buy, and AI names somebody else. Perpetua finds out why, and what to do about it.
 
 She runs a small private bureau for any website: ten specialists, one desk, one short list of work. Give her an address. She reads the site, works out its buyers and competitors, and picks the questions buyers ask. After that she does a full review every morning, and any job you give her in your own words. Her people come back with proof, a second opinion argues against them, and what survives lands on your desk as a work order with the finished words in it. You approve, send back or refuse.
 
@@ -8,7 +8,7 @@ She is an answer engine optimization (AEO) and SEO agent that runs on a [Fly.io 
 
 ## Who does what
 
-Auntie is the lead agent. She decides who goes out and with what question, sends them back when the answer is thin, weighs one finding against another, and may decide that nothing is worth your time.
+Perpetua is the lead agent. She decides who goes out and with what question, sends them back when the answer is thin, weighs one finding against another, and may decide that nothing is worth your time.
 
 | Informant | Job | What it works with |
 |---|---|---|
@@ -63,7 +63,7 @@ That starts two services. `http` (8080) is for visitors: read only, and only web
 For the daily run, add an automation inside the Sprite. The settings page moves its clock:
 
 ```sh
-sprite-env automation create morning --cron "30 1 * * *" --exec --timeout 3600 --after sleep_if_woken -- node /home/sprite/auntie/scripts/morning.js
+sprite-env automation create morning --cron "30 1 * * *" --exec --timeout 3600 --after sleep_if_woken -- node /home/sprite/perpetua/scripts/morning.js
 ```
 
 Tests need no keys: `npm test`. Names and character are all in `src/theme.js`.

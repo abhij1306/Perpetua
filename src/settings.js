@@ -5,7 +5,7 @@ const lines = (max, each = 200) => (v) => (Array.isArray(v) ? v : String(v ?? ''
 const words = (max) => (v) => String(v ?? '').trim().slice(0, max), one = (options) => (v) => { if (!(v in options)) throw new Error(`Choose one of: ${Object.keys(options).join(', ')}.`); return v; };
 const number = (min, max, whole = true) => (v) => { const n = whole ? Math.round(+v) : +(+v).toFixed(2); if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Choose a number from ${min} to ${max}.`); return n; };
 const letters2 = (v) => { const s = String(v ?? '').trim().toLowerCase(); if (!/^[a-z]{2}$/.test(s)) throw new Error('Use a two-letter code, such as us or en.'); return s; };
-export const TEAM = { auto: 'When Auntie sees a reason', always: 'On every daily review', off: 'Never' };
+export const TEAM = { auto: 'When Perpetua sees a reason', always: 'On every daily review', off: 'Never' };
 /** scope "site" is kept with one website. scope "house" is for the whole bureau. */
 export const SETTINGS = [
   { key: 'goal', scope: 'site', group: 'The brief', label: 'What matters most', type: 'choice', options: GOALS, value: 'ai', help: 'Decides which work goes to the top of the pile.', read: one(GOALS) },

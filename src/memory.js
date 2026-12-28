@@ -2,7 +2,7 @@
 import { call } from './connectors.js';
 const MODEL = 'llama-text-embed-v2', DIM = 1024, H = { 'x-pinecone-api-version': '2025-10' };
 export class Memory {
-  constructor({ base, index = 'auntie', send = call }) { Object.assign(this, { base, index, send, ready: null }); }
+  constructor({ base, index = 'perpetua', send = call }) { Object.assign(this, { base, index, send, ready: null }); }
   open() {
     return (this.ready ??= (async () => {
       const look = () => this.send(`${this.base}/indexes/${this.index}`, { headers: H }).catch((e) => { if (e.status === 404) return null; throw e; });

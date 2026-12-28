@@ -14,7 +14,7 @@ a{color:var(--blue);text-underline-offset:2px;overflow-wrap:anywhere}h1,h2,h3,p,
 /* the filing cabinet */
 #cabinet{background:linear-gradient(90deg,var(--steel-dark),var(--steel) 12%,var(--steel) 90%,var(--steel-dark));color:#e9ede6;padding:18px 14px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:18px;border-right:1px solid #111}
 .plate{border:1px solid #cdb16b;background:linear-gradient(180deg,#d9bd78,#b9954a);color:#241c08;padding:10px 12px 9px;text-align:center;box-shadow:inset 0 0 0 3px #c5a45a,0 1px 2px #0006}
-.plate b{display:block;font:800 27px/1 var(--form);font-stretch:120%;letter-spacing:.02em}.plate span{font:500 11.5px/1.35 var(--form);display:block;margin-top:5px}
+.plate b{display:block;font:800 23px/1 var(--form);font-stretch:120%;letter-spacing:.02em}.plate span{font:500 11.5px/1.35 var(--form);display:block;margin-top:5px}
 .drawer{display:block;width:100%;text-align:left;border:1px solid #1f2825;border-radius:3px;background:linear-gradient(180deg,var(--steel-lit),var(--steel));padding:9px 10px 22px;margin-bottom:6px;position:relative;box-shadow:inset 0 1px 0 #ffffff26,0 2px 3px #0005}
 .drawer::after{content:"";position:absolute;left:50%;bottom:7px;width:52px;height:7px;margin-left:-26px;border-radius:0 0 5px 5px;background:linear-gradient(180deg,#dfe3e0,#7d8783);box-shadow:0 1px 1px #0007}
 .drawer i{display:flex;justify-content:space-between;gap:8px;font:700 13.5px/1.35 var(--typed);background:#f3edd9;color:var(--ink);border:1px solid #9d8a55;padding:3px 7px;overflow-wrap:anywhere}

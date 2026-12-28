@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { allowed, checkAccess } from '../src/access.js'; import { publicUrl, textFrom, Web, sameSite } from '../src/web.js'; import { score, Ears, tally } from '../src/listen.js';
 import { compare } from '../src/tally.js'; import { Budget, resets } from '../src/budget.js'; import { Mind } from '../src/mind.js'; import { checkQuestions, needProof } from '../src/experts.js'; import { Store } from '../src/store.js';
-const dir = () => mkdtempSync(join(tmpdir(), 'auntie-'));
+const dir = () => mkdtempSync(join(tmpdir(), 'perpetua-'));
 const site = { name: 'Oak & Pine', aliases: [], domain: 'oakpine.example', competitors: ['Birchly', 'Elm'] };
 
 test('robots.txt: own group first, longest rule wins', () => {

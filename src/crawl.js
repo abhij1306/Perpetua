@@ -60,7 +60,7 @@ export async function crawl(domain, { max = 80, ignore = [], focus = [], open = 
   const add = (u, line) => { if (!wanted(u) || queued.has(u)) return; queued.add(u); lines[new URL(u).host.replace(/^www\./, '') === new URL(origin).host.replace(/^www\./, '') || focus.length && line === 0 ? line : 3].push(u); };
   // Every host has its own robots.txt and its own sitemap, so a subdomain is never judged by the main site's rules.
   const hosts = new Map([[origin, Promise.resolve(robots)]]), rulesOf = (u) => { const at = new URL(u).origin; if (!hosts.has(at)) hosts.set(at, open(`${at}/robots.txt`).then(async (r) => { const t = r.status === 200 && !/<html/i.test(r.html.slice(0, 400)) ? r.html : '', more = await sitemaps(at, t, open).catch(() => null); if (more?.found) { map.files.push(...more.files); for (const x of more.urls) if (!map.urls.includes(x)) { map.urls.push(x); add(x, 1); } } return t; }, () => '')); return hosts.get(at); };
-  const texts = { [origin]: robots }, visit = async (u) => { const rules = await rulesOf(u); texts[new URL(u).origin] = rules; if (!allowed(rules, 'Auntie', new URL(u).pathname)) { left.robots.push(u); return; } keep(u, await open(u)); };
+  const texts = { [origin]: robots }, visit = async (u) => { const rules = await rulesOf(u); texts[new URL(u).origin] = rules; if (!allowed(rules, 'Perpetua', new URL(u).pathname)) { left.robots.push(u); return; } keep(u, await open(u)); };
   const keep = (asked, r) => {
     const url = tidy(r.url); alias.set(asked, url); if (pages.has(url)) return;
     const p = { url, status: r.status, first_status: r.first ?? r.status, hops: r.via?.length ?? 0, ms: r.ms ?? 0, bytes: r.html.length };

@@ -1,7 +1,7 @@
 {
-  "name": "auntie",
+  "name": "perpetua",
   "version": "0.2.0",
-  "description": "An AEO and SEO agent for any website. Auntie leads ten specialist agents, and a person approves every change.",
+  "description": "An AEO and SEO agent for any website. Perpetua leads ten specialist agents, and a person approves every change.",
   "type": "module",
   "license": "MIT",
   "private": true,
