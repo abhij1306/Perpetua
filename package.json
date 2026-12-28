@@ -1,0 +1,10 @@
+{
+  "name": "auntie",
+  "version": "0.1.0",
+  "description": "A daily answer engine optimization (AEO) agent. Auntie leads a crew of specialist agents, and a person approves every fix.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "morning": "node scripts/morning.js", "test": "node --test" }
+}

@@ -1,0 +1,63 @@
+// Reading the open web. Every page an agent reads is kept for the morning, so quotes can be checked against it later.
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
+import { call } from './connectors.js';
+const UA = 'Auntie/0.1 (AEO agent; reads public pages)';
+const inside = (ip) => /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])|22[4-9]|2[3-5]\d)\./.test(ip.replace(/^::ffff:/i, '')) || /^(::1?$|f[cd]|fe[89ab]|ff)/i.test(ip);
+
+/** Only public web addresses. Agents choose what to open, so this Sprite's own services must be out of reach. */
+export async function publicUrl(raw, find = lookup) {
+  const u = new URL(/^https?:/i.test(raw) ? raw : `https://${raw}`), host = u.hostname.replace(/^\[|\]$/g, '');
+  if (!/^https?:$/.test(u.protocol) || u.username || (u.port && !['80', '443'].includes(u.port))) throw new Error('Only ordinary web addresses can be opened.');
+  if (!host.includes('.') && !isIP(host) || /\.(internal|local|localhost)$/i.test(host)) throw new Error('That address is not on the public web.');
+  const ips = isIP(host) ? [host] : (await find(host, { all: true })).map((x) => x.address);
+  if (!ips.length || ips.some(inside)) throw new Error('That address is not on the public web.');
+  return u;
+}
+export async function get(raw, { hops = 5, agent = UA, max = 3_000_000 } = {}) {
+  let u = await publicUrl(raw);
+  for (let n = 0; n <= hops; n++) {
+    const res = await fetch(u, { redirect: 'manual', headers: { 'user-agent': agent, accept: 'text/html,text/plain,*/*' }, signal: AbortSignal.timeout(20_000) });
+    const to = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && to) { u = await publicUrl(new URL(to, u).href); continue; }
+    let size = 0; const parts = []; for await (const c of res.body ?? []) { size += c.length; if (size > max) break; parts.push(c); }
+    return { url: u.href, status: res.status, type: res.headers.get('content-type') ?? '', html: Buffer.concat(parts).toString('utf8') };
+  }
+  throw new Error('Too many redirects.');
+}
+const names = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', copy: '©', reg: '®', trade: '™' };
+const decode = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => { try { return e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)) : names[e] ?? m; } catch { return m; } });
+export function textFrom(html) {
+  return decode(html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<(\/?(p|div|li|h[1-6]|tr|section|article|br|ul|ol|table|header|footer|main|nav|dt|dd|button|a))\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[ \t\r\f\v]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').trim();
+}
+export const domainOf = (u) => { try { return new URL(/^https?:/i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
+export const sameSite = (url, domain) => { const d = domainOf(url); return d === domain || d.endsWith(`.${domain}`); };
+
+export class Web {
+  constructor({ tavily, budget, fetchPage = get }) { Object.assign(this, { tavily, budget, fetchPage, seen: new Map() }); }
+  keep(url, text) { const k = url.replace(/#.*$/, ''); this.seen.set(k, `${this.seen.get(k) ?? ''}\n${text}`); }
+  async search({ query, site }) {
+    if (!this.tavily) throw new Error('Web search is not connected.');
+    this.budget.spend('search');
+    const r = await call(`${this.tavily}/search`, { body: { query: String(query).slice(0, 380), max_results: 6, search_depth: 'basic', ...(site ? { include_domains: [domainOf(site)] } : {}) } });
+    return (r.results ?? []).map((x) => { this.keep(x.url, `${x.title}\n${x.content}`); return { title: x.title, url: x.url, text: (x.content ?? '').slice(0, 500) }; });
+  }
+  async read({ url, from = 0 }) {
+    const p = await this.fetchPage(url), text = /html|text|json|xml/.test(p.type) ? textFrom(p.html) : '';
+    if (p.status >= 400) return { url: p.url, status: p.status, note: 'The page did not open.' };
+    this.keep(p.url, text); if (p.url !== url) this.keep(url, text);
+    const at = Math.max(0, +from || 0), links = at ? undefined : [...new Set([...p.html.matchAll(/<a\b[^>]*href=["']([^"'#]+)/gi)].map((m) => { try { return new URL(decode(m[1]), p.url).href; } catch { return ''; } }).filter((u) => u.startsWith('http') && sameSite(u, domainOf(p.url))))].slice(0, 40);
+    return { url: p.url, text: text.slice(at, at + 7000), ...(text.length > at + 7000 ? { more_from: at + 7000 } : {}), ...(text.length < 200 ? { note: 'Almost no text in the HTML. An AI crawler that does not run JavaScript would see this too.' } : {}), links };
+  }
+  /** Looks for words in every page opened this morning, and returns the exact text around them. */
+  find(words) {
+    const keys = String(words).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [], out = [];
+    for (const [url, text] of this.seen) if (/^https?:/.test(url)) for (const line of text.split('\n')) { const l = line.toLowerCase(), hits = keys.filter((k) => l.includes(k)).length; if (keys.length && hits / keys.length >= 0.5) out.push({ url, text: line.trim().slice(0, 400), hits }); }
+    return out.sort((a, b) => b.hits - a.hits).slice(0, 8).map(({ url, text }) => ({ url, text }));
+  }
+  /** True when this quote really is on a page that was opened this morning. */
+  saw(url, quote) {
+    const flat = (s) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), q = flat(quote ?? '');
+    const page = this.seen.get(String(url).replace(/#.*$/, '')); return q.length >= 6 && !!page && flat(page).includes(q);
+  }
+}
