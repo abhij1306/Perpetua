@@ -136,7 +136,7 @@ const pane = (p) => { document.body.dataset.pane = p; tabs(); };
 function tabs() { const n = S.file?.work.filter((w) => w.status === 'proposed').length; $('#tabs').replaceChildren(...[['cabinet', 'Files'], ['wire', 'The wire'], ['folder', 'Case file']].map(([k, t]) => h('button', { 'aria-current': String(document.body.dataset.pane === k), onclick: () => pane(k) }, t, k === 'folder' && n ? h('b', null, ` ${n}`) : null))); }
 function draw() { cabinet(); board(); wire(); slip(); folder(); tabs(); document.title = S.domain ? `${S.domain} · Auntie` : 'Auntie'; }
 async function refresh(all) { S.view = await api('view'); if (S.domain && S.view.sites.some((s) => s.domain === S.domain)) { S.file = await api(`open?${q({ domain: S.domain })}`); if (all) S.form = null; } draw(); }
-async function choose(domain) { if (S.domain !== domain) Object.assign(S, { domain, order: null, box: null, run: null, form: null }); S.file = await api(`open?${q({ domain })}`); const last = S.file.runs.at(-1); if (last) await openRun(last.id); else draw(); }
+async function choose(domain) { if (S.domain !== domain) Object.assign(S, { domain, order: null, box: null, run: null, form: null }); S.file = await api(`open?${q({ domain })}`); const last = S.file.runs.find((r) => !r.ended) ?? S.file.runs.findLast((r) => r.reply && r.kind !== 'check') ?? S.file.runs.at(-1); if (last) await openRun(last.id); else draw(); }
 async function openRun(id) { S.run = await api(`run?${q({ domain: S.domain, id })}`); S.pinned = !S.run.ended; draw(); if (S.run.ended) $('#wire').scrollTop = 0; follow(); }
 /** Looks for news only while something is running and the page is on screen, so an open tab does not keep the Sprite awake. */
 let timer; async function follow() {
