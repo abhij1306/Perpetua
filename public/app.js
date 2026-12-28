@@ -15,11 +15,11 @@ function md(text) {
 // ---- cabinet
 function cabinet() {
   const v = S.view, runs = (S.file?.runs ?? []).slice().reverse();
-  $('#cabinet').replaceChildren(
+  $('#cabinet').replaceChildren(...[
     h('div.plate', null, h('b', null, 'AUNTIE'), h('span', null, 'Knows who AI recommends, and why not you')),
     h('div', null, h('h2', null, 'Files'), v.sites.map((s) => h('button.drawer', { 'aria-current': String(s.domain === S.domain), onclick: go(() => choose(s.domain)) }, h('i', null, s.domain, s.waiting ? h('span.n', { title: 'Orders waiting for you' }, s.waiting) : null))), v.waiting.map((d) => h('button.drawer', { disabled: true }, h('i', null, `${d} (waiting)`))), v.owner && h('button.drawer', { 'aria-current': String(!S.domain), onclick: () => { S.domain = null; S.file = S.run = null; pane('wire'); draw(); } }, h('i', null, 'Open a new file'))),
     runs.length ? h('div', null, h('h2', null, 'The log'), h('div.log', null, runs.slice(0, 25).map((r) => h('button', { 'aria-current': String(r.id === S.run?.id), onclick: go(async () => { await openRun(r.id); pane('wire'); }) }, r.title, h('small', null, `${day(r.started)}, ${clock(r.started)}${!r.ended ? ' · out now' : r.problem ? ' · cut short' : ''}${r.usd ? ` · $${r.usd.toFixed(2)}` : ''}`))))) : null,
-    v.owner ? h('div.meters', null, h('div', null, 'Claude today: ', h('b', null, `$${v.purse.today.toFixed(2)}`), ` of $${v.house.claude_usd.toFixed(2)}`), h('div', null, 'Claude in all: ', h('b', null, `$${v.purse.total.toFixed(2)}`), ` of $${v.purse.cap}`), h('div', null, 'Google questions left today: ', h('b', null, v.left.google)), h('div', null, 'Web searches left today: ', h('b', null, v.left.search)), v.problem && h('div', null, v.problem)) : null);
+    v.owner ? h('div.meters', null, h('div', null, 'Claude today: ', h('b', null, `$${v.purse.today.toFixed(2)}`), ` of $${v.house.claude_usd.toFixed(2)}`), h('div', null, 'Claude in all: ', h('b', null, `$${v.purse.total.toFixed(2)}`), ` of $${v.purse.cap}`), h('div', null, 'Google questions left today: ', h('b', null, v.left.google)), h('div', null, 'Web searches left today: ', h('b', null, v.left.search)), v.problem && h('div', null, v.problem)) : null].filter(Boolean));
 }
 
 // ---- switchboard and wire
@@ -28,12 +28,12 @@ function errands(run) { const list = [], by = new Map(); for (const e of run?.ev
 function board() {
   const all = errands(S.run), live = S.run && !S.run.ended;
   $('#board').replaceChildren(...crew().map((k) => { const mine = all.filter((x) => x.who === k), out = live && mine.some((x) => !x.report && !x.gave_up), last = mine.at(-1), off = S.file?.settings[`team_${k}`] === 'off', found = mine.reduce((n, x) => n + x.findings.length, 0);
-    return h(`button.jack${out ? '.out' : last ? '.back' : ''}${off ? '.off' : ''}`, { title: `${who(k).name}. ${who(k).line}`, onclick: () => { const el = last && document.getElementById(`e${all.indexOf(last)}`); if (el) { S.pinned = false; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else notice(`${who(k).job}. ${who(k).line}`); } }, h('span.bulb'), h('span.hole'), h('b', null, who(k).job), h('small', null, off ? 'off' : out ? `out, ${last.events.filter((e) => e.type === 'step').length} steps` : found ? `${found} found` : last ? 'back' : 'in')); }));
+    return h(`button.jack${out ? '.out' : last ? '.back' : ''}${off ? '.off' : ''}`, { title: `${who(k).name}. ${who(k).line}`, onclick: () => { const el = last && document.getElementById(`e${all.indexOf(last)}`); if (el) { S.pinned = false; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else notice(`${who(k).job}. ${who(k).line}`); } }, h('span.bulb'), h('span.hole'), h('b', null, who(k).job), h('small', null, off ? 'off' : out ? `step ${last.events.filter((e) => e.type === 'step').length}` : found ? `${found} found` : last ? 'back' : 'in')); }));
 }
 const line = (e) => h(`li.${e.type}`, null, e.url ? [e.text.replace(e.url, '').trimEnd(), ' ', away(e.url, path(e.url))] : e.text);
 function wire() {
   const box = $('#wire'), r = S.run, keep = box.scrollTop; if (!S.domain) return box.replaceChildren(S.view.owner ? newFile() : h('p', null, 'No file is open to visitors at the moment.'));
-  if (!r) return box.replaceChildren(h('p.head', null, `Nothing in the log for ${S.domain} yet.`), S.view.owner && h('p', null, 'Write what you want to know in the slip below, or send her on the full review.'));
+  if (!r) return box.replaceChildren(h('p.head', null, `Nothing in the log for ${S.domain} yet.`), S.view.owner ? h('p', null, 'Write what you want to know in the slip below, or send her on the full review.') : '');
   const list = errands(r), of = new Map(); { let i = 0; for (const e of r.events) if (e.type === 'sent') of.set(e.n, i++); }
   const kids = [h('h1.head', null, r.title.length > 90 ? `${r.title.slice(0, 88)}…` : r.title, h('small', null, `${day(r.started)}, ${clock(r.started)}${r.ended ? ` to ${clock(r.ended)}` : ', still out'}${r.usd ? ` · cost $${r.usd.toFixed(2)}` : ''}`))]; let notes = [];
   const flush = () => { if (notes.length) kids.push(h('div.lead', null, notes)); notes = []; };
