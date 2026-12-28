@@ -1,6 +1,6 @@
 // Ties everything together for one Sprite: connectors, files, and one job at a time.
 import { join } from 'node:path'; import { execFile } from 'node:child_process';
-import { discover } from './connectors.js'; import { Budget } from './budget.js'; import { Mind } from './mind.js'; import { Web, domainOf } from './web.js'; import { Ears } from './listen.js'; import { Memory } from './memory.js'; import { Auntie } from './auntie.js'; import { Store } from './store.js';
+import { discover } from './connectors.js'; import { Budget, resets } from './budget.js'; import { Mind } from './mind.js'; import { Web, domainOf } from './web.js'; import { Ears } from './listen.js'; import { Memory } from './memory.js'; import { Auntie } from './auntie.js'; import { Store } from './store.js';
 /** A Sprite sleeps after 30 quiet seconds, even in the middle of a job. This holds it awake, and lets go when the job ends. */
 const awake = (...args) => execFile('sprite-env', ['keep-awake', ...args], () => {});
 export class Desk {
@@ -15,17 +15,22 @@ export class Desk {
   run(domain, kind, work) {
     if (this.job) throw new Error('Auntie is busy. Try again when she is done.');
     const job = (this.job = { domain, kind, started: new Date().toISOString(), log: [] }), note = (who, text) => job.log.push({ at: new Date().toISOString(), who, text: String(text).slice(0, 700) }); awake('--for', '15m');
-    job.done = (async () => work(await this.auntie(note), note))().catch((e) => { job.problem = e.message.slice(0, 400); console.error(e); }).finally(() => { awake('--release'); this.last = job; this.job = null; });
+    job.done = (async () => work(await this.auntie(note), note))().catch((e) => { job.problem = e.message.slice(0, 400); job.later = ['budget', 'quota'].includes(e.code); console.error(e); }).finally(() => { awake('--release'); this.last = job; this.job = null; });
     return job;
   }
+  /** A morning needs about 100 AI calls. Starting with too few would only waste them. */
+  enough(need) { if (this.budget.left('gemini') < need) throw Object.assign(new Error("Today's free AI calls are used up."), { code: 'budget' }); }
+  waiting(change) { const all = this.store.waiting(); if (!change) return all; const next = change(all); this.store.waiting(next); return next; }
   meet(address, hint = '') {
     const domain = domainOf(address); this.store.dir(domain); if (this.store.read(domain, 'site.json')) throw new Error('Auntie already knows that website.');
-    return this.run(domain, 'meeting', async (a) => { const site = await a.meet(domain, String(hint).slice(0, 500)); this.store.write(domain, 'site.json', { ...site, public: false, watching: true, guidance: [], met: this.today() }); });
+    const forget = () => this.waiting((all) => all.filter((w) => w.domain !== domain)); this.waiting((all) => [...all.filter((w) => w.domain !== domain), { domain, hint: String(hint).slice(0, 500) }]);
+    return this.run(domain, 'meeting', async (a) => { try { this.enough(20); const site = await a.meet(domain, String(hint).slice(0, 500)); this.store.write(domain, 'site.json', { ...site, public: false, watching: true, guidance: [], met: this.today() }); forget(); } catch (e) { if (!['budget', 'quota'].includes(e.code)) forget(); throw e; } });
   }
   fixes(domain) { return this.store.reports(domain).filter((r) => r.action === 'fix'); }
   morning(domain) {
     const site = this.store.site(domain), date = this.today();
-    return this.run(domain, 'morning', async (a) => { const r = await a.morning(site, { date, history: this.store.history(domain).filter((h) => h.date !== date), fixes: this.fixes(domain).filter((f) => f.date !== date) }); this.store.add(domain, { ...r, log: this.job.log }); });
+    const begun = this.store.read(domain, 'today.json'), heard = begun?.date === date && site.questions.every((q) => begun.readings.some((x) => x.question === q.id && x.text === q.text)) ? begun.readings : undefined;
+    return this.run(domain, 'morning', async (a) => { this.enough(90); const r = await a.morning(site, { date, heard, keep: (readings) => this.store.write(domain, 'today.json', { date, readings }), history: this.store.history(domain).filter((h) => h.date !== date), fixes: this.fixes(domain).filter((f) => f.date !== date) }); this.store.add(domain, { ...r, log: this.job.log }); });
   }
   answer(domain, id, answer, words = '') {
     const site = this.store.site(domain), fix = this.fixes(domain).find((f) => f.id === id), say = String(words).trim().slice(0, 1000); if (!fix) throw new Error('That fix does not exist.');
@@ -44,15 +49,17 @@ export class Desk {
   /** The daily run. One website after another, while the free allowance lasts. */
   everyone() { return (this.rounds ??= this.goRound().then((result) => (this.result = result)).finally(() => { this.rounds = null; })); }
   async goRound() {
-    const out = []; for (const s of this.store.sites().filter((x) => x.watching)) {
+    const out = [];
+    for (const w of this.waiting()) { if (this.store.read(w.domain, 'site.json')) { this.waiting((all) => all.filter((x) => x.domain !== w.domain)); continue; } const job = this.meet(w.domain, w.hint); await job.done; if (job.problem) out.push(`${w.domain}: ${job.problem}`); }
+    for (const s of this.store.sites().filter((x) => x.watching)) {
       if (this.store.reports(s.domain).some((r) => r.date === this.today())) { out.push(`${s.domain}: already done today`); continue; }
-      if (this.budget.left('gemini') < 60 || this.budget.left('search') < 8) { out.push(`${s.domain}: skipped, today's free allowance is too low`); continue; }
+      if (this.budget.left('gemini') < 90 || this.budget.left('search') < 8) { out.push(`${s.domain}: skipped, today's free allowance is too low`); continue; }
       const job = this.morning(s.domain); await job.done; out.push(`${s.domain}: ${job.problem ?? 'done'}`);
     } return out;
   }
   view(owner) {
-    const show = (j) => j && (owner || this.store.read(j.domain, 'site.json')?.public) ? { domain: j.domain, kind: j.kind, started: j.started, log: j.log, problem: j.problem } : null;
-    return { owner, today: this.today(), rounds: !!this.rounds, result: owner ? this.result : undefined, job: show(this.job), last: show(this.last), left: owner ? { google: this.budget.left('google'), search: this.budget.left('search'), gemini: this.budget.left('gemini') } : undefined,
+    const show = (j) => j && (owner || this.store.read(j.domain, 'site.json')?.public) ? { domain: j.domain, kind: j.kind, started: j.started, log: j.log, problem: j.problem, later: j.later } : null;
+    return { owner, today: this.today(), resets: resets(), waiting: owner ? this.waiting().map((w) => w.domain) : undefined, rounds: !!this.rounds, result: owner ? this.result : undefined, job: show(this.job), last: show(this.last), left: owner ? { google: this.budget.left('google'), search: this.budget.left('search'), gemini: this.budget.left('gemini') } : undefined,
       sites: this.store.sites().filter((s) => owner || s.public).map((s) => ({ ...s, reports: this.store.reports(s.domain).slice(-30).map((r) => (owner ? r : { ...r, reason: undefined, remembered: undefined })) , guidance: owner ? s.guidance : undefined })) };
   }
 }

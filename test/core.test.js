@@ -1,8 +1,9 @@
+import { Desk } from '../src/desk.js';
 import { cited } from '../src/cited.js';
 import { Auntie } from '../src/auntie.js'; import test from 'node:test'; import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { allowed, checkAccess } from '../src/access.js'; import { publicUrl, textFrom, Web, sameSite } from '../src/web.js'; import { score, Ears, tally } from '../src/listen.js';
-import { compare } from '../src/tally.js'; import { Budget } from '../src/budget.js'; import { Mind } from '../src/mind.js'; import { checkQuestions, needProof } from '../src/crew.js'; import { Store } from '../src/store.js';
+import { compare } from '../src/tally.js'; import { Budget, resets } from '../src/budget.js'; import { Mind } from '../src/mind.js'; import { checkQuestions, needProof } from '../src/crew.js'; import { Store } from '../src/store.js';
 const dir = () => mkdtempSync(join(tmpdir(), 'auntie-'));
 const site = { name: 'Oak & Pine', aliases: [], domain: 'oakpine.example', competitors: ['Birchly', 'Elm'] };
 
@@ -85,4 +86,14 @@ test('cited pages: only from lost answers, and who is really on them', async () 
 test('a shortened quote counts only when every piece is on the page', () => {
   const w = new Web({}); w.keep('https://a.example/', 'Plus plan, 12 dollars a month. Custom domains and extensive white labeling.');
   assert.ok(w.saw('https://a.example/', 'Plus plan ... extensive white labeling')); assert.ok(!w.saw('https://a.example/', 'Plus plan ... free phone support')); assert.ok(!w.saw('https://a.example/', '...')); assert.ok(w.saw('https://www.a.example', 'Custom domains'));
+});
+
+test('the free day ends at midnight in California, in winter and in summer', () => { assert.equal(resets(new Date('2026-12-28T04:56:00Z')), '2026-12-28T08:00:00.000Z'); assert.equal(resets(new Date('2026-07-01T07:00:00Z')), '2026-07-02T07:00:00.000Z'); });
+test('running out of calls loses nothing: the website waits, and collected answers are used again', async () => {
+  const d = new Desk({ root: dir(), connect: async () => ({ gemini: 'x' }) }); let calls = 0, fail = true; d.budget.caps = { gemini: 0, search: 25, google: 8 };
+  d.auntie = async () => ({ meet: async (domain) => ({ domain, questions: [{ id: 'q1', text: 'Best tea?' }] }),
+    morning: async (s, { date, heard, keep }) => { const readings = heard ?? (calls++, [{ question: 'q1', text: 'Best tea?' }]); keep(readings); if (fail) throw Object.assign(new Error('out'), { code: 'budget' }); return { date, readings, action: 'nothing' }; } });
+  await d.meet('a.example').done; assert.ok(d.last.later); assert.deepEqual(d.view(true).waiting, ['a.example']);
+  d.budget.caps.gemini = 220; const first = await d.everyone(); assert.deepEqual(d.waiting(), []); assert.match(first[0], /a\.example: out/); assert.ok(d.last.later);
+  fail = false; assert.deepEqual(await d.everyone(), ['a.example: done']); assert.equal(calls, 1);
 });

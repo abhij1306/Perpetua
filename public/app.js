@@ -44,13 +44,15 @@ function settings(s) {
 }
 function draw() {
   const s = v.sites.find((x) => x.domain === at) ?? v.sites[0], r = s && (s.reports.find((x) => x.date === day) ?? s.reports.at(-1)), out = [];
+  const tired = v.owner && v.left.gemini < 90;
   if (v.job) out.push(`<div class="card"><h2>${v.job.kind === 'meeting' ? `Getting to know ${esc(v.job.domain)}` : `Busy with ${esc(v.job.domain)}`}</h2>${log(v.job.log)}</div>`);
+  else if (v.owner && tired && (v.waiting.length || (s && r?.date !== v.today))) out.push(`<div class="card"><h2>Auntie is out of free AI calls</h2><p>${esc(v.waiting[0] ?? s.domain)} is saved, with everything she collected. The free limit resets at ${new Date(v.resets).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, and she carries on by herself soon after. You don't need to enter it again.</p></div>`);
   else if (v.last?.problem && v.owner) out.push(`<div class="card"><h2>That did not work</h2><p>${esc(v.last.problem)}</p></div>`);
   if (s) {
     const pick = v.sites.length > 1 ? `<select id="pick" aria-label="Website">${v.sites.map((x) => `<option ${x === s ? 'selected' : ''} value="${esc(x.domain)}">${esc(x.name)}</option>`).join('')}</select>` : '', days = s.reports.length > 1 ? `<select id="day" aria-label="Morning">${[...s.reports].reverse().map((x) => `<option value="${x.date}" ${x === r ? 'selected' : ''}>${nice(x.date)}</option>`).join('')}</select>` : '';
     out.push(`<article class="card"><h2>${esc(s.name)}</h2><p class="note">${esc(s.domain)}${r ? `, ${nice(r.date)}` : ''}</p>${pick || days ? `<div class="row">${pick}${days}</div>` : ''}
     ${r ? `<p class="say">“${said(r.say)}”</p>${fix(s, r)}${guests(s, r)}${score(s, r)}${r.checks.length ? `<section><h2>Did the last ones work?</h2>${r.checks.map((c) => `<p><b>${esc(c.title)}</b><br><span class="tag">${esc(c.verdict)}</span> ${esc(c.why)}</p>`).join('')}</section>` : ''}<details><summary>Who did what this morning</summary>${log(r.log ?? [])}</details>` : `<p class="say">She has met ${esc(s.name)}. Her first morning has not happened yet.</p>`}
-    ${v.owner && !v.job && r?.date !== v.today ? `<div class="row"><button class="go" id="go">Send Auntie now</button></div>` : ''}</article>`, settings(s));
+    ${v.owner && !v.job && !tired && r?.date !== v.today ? `<div class="row"><button class="go" id="go">Send Auntie now</button></div>` : ''}</article>`, settings(s));
   }
   if (v.owner && !v.job) out.push(`<${s ? 'details' : 'div'} class="card">${s ? '<summary>Introduce another business</summary>' : '<h2>Introduce your business</h2>'}<form id="meet"><label for="address">Website</label><input id="address" required placeholder="yourshop.com" autocapitalize="off"><label for="hint">Anything she should know (you can leave this empty)</label><input id="hint"><div class="row"><button class="go">Meet Auntie</button></div></form><p class="note">She reads the site herself and works out your buyers, your competitors and the questions to ask. Left today: ${v.left.google} live Google AI answers, ${v.left.search} searches, ${v.left.gemini} AI calls.</p></${s ? 'details' : 'div'}>`);
   if (!out.length) out.push('<div class="card"><h2>No report to show yet</h2><p>The owner has not opened one to visitors.</p></div>');

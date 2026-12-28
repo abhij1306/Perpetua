@@ -50,6 +50,7 @@ For the daily run, add an automation inside the Sprite:
 
 ```sh
 sprite-env automation create morning --cron "30 1 * * *" --exec --timeout 3600 --after sleep_if_woken -- node /home/sprite/auntie/scripts/morning.js
+sprite-env automation create catch-up --cron "15 8 * * *" --exec --timeout 3600 --after sleep_if_woken -- node /home/sprite/auntie/scripts/morning.js
 ```
 
 Tests need no keys: `npm test`. Names and character are all in `src/theme.js`.

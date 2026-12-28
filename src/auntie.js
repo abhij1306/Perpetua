@@ -21,9 +21,11 @@ export class Auntie {
   async meet(domain, hint) { const profile = await this.crew.learn(domain, hint); return { ...profile, questions: await this.crew.questions(profile) }; }
 
   /** One morning for one website. history: earlier { date, readings }. fixes: earlier fixes with their decisions. */
-  async morning(site, { date, history = [], fixes = [] }) {
-    const { note, crew, web } = this, readings = await this.ears.round(site, site.questions, note);
+  async morning(site, { date, history = [], fixes = [], heard, keep = () => {} }) {
+    const { note, crew, web } = this, readings = heard ?? await this.ears.round(site, site.questions, note);
+    if (heard) note('listener', 'Uses the answers she already collected today');
     if (!readings.some((r) => r.measured)) throw new Error(`No AI answer could be read this morning. ${readings[0]?.why ?? ''}`);
+    keep(readings);
     for (const r of readings.filter((x) => x.measured)) web.keep(`answer:${r.question}:${r.engine}`, r.answer);
     const now = [...history, { date, readings }], checks = fixes.filter((f) => f.live_on).map((f) => compare(f, now, date));
     for (const c of checks) note('tally', `${c.title}: ${c.verdict}. ${c.why}`);

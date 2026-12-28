@@ -5,6 +5,7 @@ export class Store {
   dir(domain) { if (!/^[a-z0-9.-]+\.[a-z0-9-]{2,}$/.test(domain) || domain.includes('..')) throw new Error('That is not a website address.'); return join(this.root, 'sites', domain); }
   read(domain, file, or) { const f = join(this.dir(domain), file); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : or; }
   write(domain, file, value) { const f = join(this.dir(domain), file); mkdirSync(this.dir(domain), { recursive: true }); writeFileSync(`${f}.new`, JSON.stringify(value, null, 1)); renameSync(`${f}.new`, f); }
+  waiting(next) { const f = join(this.root, 'waiting.json'); if (next) { mkdirSync(this.root, { recursive: true }); writeFileSync(f, JSON.stringify(next)); } return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : []; }
   sites() { const d = join(this.root, 'sites'); return existsSync(d) ? readdirSync(d).map((x) => this.read(x, 'site.json')).filter(Boolean) : []; }
   site(domain) { const s = this.read(domain, 'site.json'); if (!s) throw new Error('Auntie does not know that website yet.'); return s; }
   reports(domain) { return this.read(domain, 'reports.json', []); }
