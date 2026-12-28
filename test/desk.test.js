@@ -152,7 +152,7 @@ test('the page travels packed, and is not sent again when nothing changed', asyn
 });
 test('nobody claims to know why an AI said something, or what it will say next', () => {
   for (const t of ['AI assistants overlook Oak for small homes because the site lacks a page.', 'Because Oak has no page, ChatGPT recommends Birchly.', 'This will help Oak be cited by AI assistants.', 'When buyers ask ChatGPT, its answers rely on reviews.']) assert.equal(overreach(t).length, 1, t);
-  for (const t of ['Start here, because ChatGPT named Birchly in 10 of 12 answers.', 'My guess is that AI skips it because the page is thin.', 'I cannot say why ChatGPT leaves you out.', 'A new page will not make sure that you are named.', 'ChatGPT named Birchly. See https://oak.example/a.html for more.']) { assert.equal(overreach(t).length, 0, t); assert.equal(sober(t), t); }
+  for (const t of ['Start here, because ChatGPT named Birchly in 10 of 12 answers.', 'My guess is that AI skips it because the page is thin.', 'I cannot say why ChatGPT leaves you out.', 'A new page will not make sure that you are named.', 'Neither fix guarantees you get named.', 'ChatGPT named Birchly. See https://oak.example/a.html for more.']) { assert.equal(overreach(t).length, 0, t); assert.equal(sober(t), t); }
   assert.equal(sober('Oak was named twice. AI picks Birchly because it is known. Fix the desk page.'), 'Oak was named twice. Fix the desk page.');
 });
 test('a new page is not asked for when one already says it, and a reason that goes too far is sent back once', async () => {
