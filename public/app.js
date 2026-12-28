@@ -50,7 +50,7 @@ function slipCard(id, text) { const w = S.file?.work.find((x) => x.id === id); r
 const ASKED = { review: 'Do the full review', check: 'Is my work live?', listen: 'Ask AI again' }, PAST = 3;
 function thread() {
   const box = $('#thread'), keep = roll(box).scrollTop, kids = []; if (!S.view) return;
-  if (!S.domain) kids.push(...(S.view.owner ? [h('h1', null, 'Whose website am I looking at?'), h('p', null, 'I work out what it sells, to whom, and against whom.'), newFile()] : S.view.walkins ? [h('h1', null, 'Who does AI recommend instead of you?'), h('p', null, 'Give me your website. I ask ChatGPT and Google what your buyers would ask, and show you who they name.'), ...(S.view.walkins.open ? [counterForm(), S.view.walkins.ai ? null : h('p.fine', null, `My AI allowance for visitors is used up until ${clock(S.view.resets)}. I can still walk your site and show you what I find.`)] : [h('p', null, h('b', null, `I have looked at as many websites as I can today. I start again at ${clock(S.view.walkins.again)}.`)), S.view.sites[0] && h('button.key.dark', { type: 'button', onclick: go(() => choose(S.view.sites[0].domain)) }, 'See a real one meanwhile')])] : [h('h1', null, 'I find out why AI recommends somebody else.')]));
+  if (!S.domain) kids.push(...(S.view.owner ? [h('h1', null, 'Whose website am I looking at?'), h('p', null, 'I work out what it sells, to whom, and against whom.'), newFile()] : S.view.walkins ? [...(S.kept ? back() : [h('h1', null, 'Who does AI recommend instead of you?'), h('p', null, 'Give me your website. I ask ChatGPT and Google what your buyers would ask, show you who they name, and write what to change.')]), ...(S.view.walkins.open ? [counterForm(), S.view.walkins.ai ? null : h('p.fine', null, `My AI allowance for visitors is used up until ${clock(S.view.resets)}. I can still walk your site and show you what I find.`)] : [h('p', null, h('b', null, `I have looked at as many websites as I can today. I start again at ${clock(S.view.walkins.again)}.`)), S.view.sites[0] && h('button.key.dark', { type: 'button', onclick: go(() => choose(S.view.sites[0].domain)) }, 'See a real one meanwhile')])] : [h('h1', null, 'I find out why AI recommends somebody else.')]));
   else if (S.walk) kids.push(...walked());
   else if (S.file) {
     const runs = S.file.runs, old = runs.filter((r) => r.ended && r.started < S.since && (r.reply || r.problem)), now = runs.filter((r) => !old.includes(r) && r.started >= S.since || !r.ended), shown = S.deep ? old.slice(-S.deep) : [];
@@ -98,13 +98,29 @@ function working(r, live, ask) {
   if (live) { const e = r.events.filter((x) => x.who === 'perpetua' && ['thought', 'step', 'back'].includes(x.type) || !x.errand && x.type === 'step').at(-1); out.push(h('p.now', { role: 'status' }, h('i'), e ? brief(e.text.replace(/[*#]/g, ''), 150) : 'I am thinking it over.')); }
   return out;
 }
+// ---- being remembered: the visitor's choice. The key lives in this browser only
+const KEY = 'perpetua-key', key = () => { try { return localStorage.getItem(KEY) ?? undefined; } catch { return undefined; } };
+const recall = async () => { const token = key(); if (!token) return; try { S.kept = (await api('regular', { token })).kept; if (!S.kept) localStorage.removeItem(KEY); } catch { S.kept = null; } };
+const PROMISE = 'I keep your website, the answers and our talk, locked with a key that only this browser has. I use them for you and nobody else. One press erases it all, and so do sixty days without a visit.';
+const remember = go(async () => { let token = key(); if (!token) { token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''); try { localStorage.setItem(KEY, token); } catch { throw new Error('This browser does not let me leave a key, so I cannot remember you.'); } } await api('remember', { id: S.walk, token }); S.run.known = true; await recall(); thread(); });
+/** What she says to somebody who came back: where each site stood, and the words she wrote for it. */
+function back() {
+  const all = Object.entries(S.kept.sites).sort(([, a], [, b]) => b.visits.at(-1).on.localeCompare(a.visits.at(-1).on));
+  return [h('h1', null, 'Welcome back.'), ...all.map(([d, s]) => { const v = s.visits.at(-1), live = v.heard, yes = live.filter((x) => x.named).map((x) => ENGINE[x.engine] ?? x.engine), no = live.filter((x) => !x.named).map((x) => ENGINE[x.engine] ?? x.engine);
+    return h('div.back', null, h('b', null, d), h('p', null, `${day(v.on)}: ${live.length ? [yes.length && `${yes.join(' and ')} named you`, no.length && `${no.join(' and ')} did not${yes.length ? '' : ' name you'}`].filter(Boolean).join(', ') : 'I walked your site, but asked no AI'}.`),
+      S.view.walkins.open && h('button.key.dark', { type: 'button', onclick: go(() => walkUp(d)) }, 'See what changed'),
+      s.advice.length ? h('details', null, h('summary.more', null, `What I wrote for you (${s.advice.length})`), s.advice.map((a, n) => h('div.wrote', null, h('small', null, `${day(a.on)}, for ${path(a.page)}`), md(a.words), h('label.tick', null, h('input', { type: 'checkbox', checked: !!a.used, onchange: go(async (e) => { S.kept = (await api('used', { token: key(), domain: d, n, yes: e.target.checked })).kept; }) }), 'I used this')))) : null); }),
+    h('p.fine', null, h('button.more', { type: 'button', onclick: go(async (e) => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to erase everything'; return; } const { all: gone } = await api('forget', { token: key() }); localStorage.removeItem(KEY); S.kept = null; draw(); notice(gone ? 'Erased. I remember nothing about you.' : 'Your file is erased. One locked copy could not be reached just now, and I will erase it as soon as I can.'); }) }, 'Forget me'), ' ', tip(PROMISE))];
+}
+async function walkUp(address, ask) { const { run } = await api('walkin', { address, ask, token: key() }); Object.assign(S, { walk: run, tab: null, file: null, order: null, notes: [], asking: false, pinned: true }); S.run = await api(`walkin?${q({ id: run })}`); S.domain = S.run.domain; draw(); follow(); }
 /** A visitor's own website: the same talk, on one question. */
 function walked() {
-  const r = S.run, c = S.file && count(S.file), out = [h('div.said', null, `Who does AI recommend instead of ${S.domain}?`)]; if (!r) return out;
+  const r = S.run, c = S.file && count(S.file), out = [h('div.said', null, r?.ask ?? `Who does AI recommend instead of ${S.domain}?`)]; if (!r) return out;
   if (r.ended && r.problem) return [...out, h('div.hers', null, h('p', null, r.problem))];
   if (c?.all) out.push(h('h1.open', null, `${c.all === 1 ? 'One AI has' : `${c.all} AIs have`} answered. You came up `, mark(`${c.you ? times(c.you) : '0 times'}.`)), dots(c, S.file.site.name));
   out.push(...working(r, !r.ended, '')); if (r.reply) out.push(h('div.hers', null, md(r.reply)), h('div.chips', null, [['answers', 'Read the answers, word for word'], ['keywords', 'What people search for'], ['health', 'Your pages'], ['links', 'Your links']].filter(([k]) => (k === 'keywords' ? S.file?.keywords : k === 'answers' ? c?.all : true)).map(([k, t]) => h('button.chip', { type: 'button', onclick: () => look(k) }, t))));
-  for (const n of S.notes) out.push(n.mine && h('div.said', null, n.mine), n.text && h('div.hers', null, md(n.text))); if (S.asking) out.push(h('p.now', { role: 'status' }, h('i'), 'Let me look.')); return out;
+  if (r.opening) out.push(h('div.hers.first', null, md(r.opening))); else if (r.ended && r.no_opening) out.push(h('div.hers', null, h('p', null, r.no_opening)));
+  for (const n of S.notes) out.push(n.mine && h('div.said', null, n.mine), n.text && h('div.hers', null, md(n.text))); if (r.ended && !S.asking) out.push(r.known ? h('p.fine.known', null, 'I will remember this for you. ', tip(PROMISE)) : h('div.back', null, h('p', null, 'Shall I remember you? Next time I start with what changed. ', tip(PROMISE)), h('button.key', { type: 'button', onclick: remember }, 'Remember me'))); if (S.asking) out.push(h('p.now', { role: 'status' }, h('i'), 'Let me look.')); return out;
 }
 /** Everything one job did, step by step, in the file "What I did". */
 function work() {
@@ -120,10 +136,11 @@ function work() {
   }
   flush(); return kids;
 }
-const counter = () => { Object.assign(S, { domain: null, file: null, run: null, walk: null, tab: null, order: null, notes: [], pinned: false }); draw(); };
+const counter = go(async () => { await recall(); Object.assign(S, { domain: null, file: null, run: null, walk: null, tab: null, order: null, notes: [], pinned: false }); draw(); });
 function counterForm() {
   const a = h('input', { id: 'addr', name: 'address', placeholder: 'example.com', required: true, inputmode: 'url', autocapitalize: 'none', autocomplete: 'url' });
-  return h('form.ask', { onsubmit: go(async () => { const { run } = await api('walkin', { address: a.value }); Object.assign(S, { walk: run, tab: null, file: null, order: null, notes: [], asking: false, pinned: true }); S.run = await api(`walkin?${q({ id: run })}`); S.domain = S.run.domain; draw(); follow(); }) }, h('label', { for: 'addr' }, 'Your website'), h('div.row', null, a, h('button.key.dark', null, 'Ask the AIs')), h('p.fine', null, 'Free. About a minute. Nothing is kept.'));
+  const b = h('input', { id: 'want', name: 'want', maxlength: 300, placeholder: 'Why does AI name my rival?', autocomplete: 'off' });
+  return h('form.ask', { onsubmit: go(() => walkUp(a.value, b.value.trim() || undefined)) }, h('label', { for: 'addr' }, S.kept ? 'Another website' : 'Your website'), h('div.row', null, a), h('label', { for: 'want' }, 'Your question ', h('small', null, 'optional')), h('div.row', null, b, h('button.key.dark', null, 'Ask Perpetua')), h('p.fine', null, 'Free. About a minute. Nothing is kept unless you say so.'));
 }
 function newFile() {
   const a = h('input', { id: 'addr', name: 'address', placeholder: 'example.com', required: true, inputmode: 'url', autocapitalize: 'none' }), b = h('textarea', { id: 'hint', rows: 3, placeholder: 'Optional. We sell to dentists, mostly in Spain.' });
@@ -143,7 +160,7 @@ function slip() {
 /** A visitor's side of the talk, once she is back. */
 function chat(f, text, on) {
   const t = h('textarea', { rows: 1, 'aria-label': 'Write to Perpetua', placeholder: 'Ask me about it', value: text, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } }, oninput: grow }), put = async (words) => { if (S.asking || !words.trim()) return; const id = S.walk; S.asking = true; tell(words); slip(); try { const r = await api('walkask', { id, text: words }); if (S.walk !== id) return; S.asking = false; tell(null, r.text); if (r.show && wide()) look(r.show); } catch (e) { S.asking = false; tell(null, e.message); } finally { S.asking = false; slip(); thread(); } };
-  f.onsubmit = (e) => { e.preventDefault(); const v = t.value; t.value = ''; put(v); }; const first = !S.notes.length && ['What should I fix first?', 'Write me the paragraph that is missing', 'Why them and not me?'];
+  f.onsubmit = (e) => { e.preventDefault(); const v = t.value; t.value = ''; put(v); }; const first = !S.notes.length && [S.run.ask && 'What should I fix first?', 'Why them and not me?', 'Can AI read my site?', 'Which searches should I aim for?'].filter(Boolean);
   f.replaceChildren(h('div.jobs', null, [...(first || []).map((x) => h('button', { type: 'button', onclick: () => put(x) }, x)), h('button', { type: 'button', onclick: counter }, 'Try another site')]), h('div.box', null, t, h('button.key.dark', { disabled: !!S.asking }, 'Send'))); if (on) t.focus();
 }
 const grow = (e) => { e.target.style.height = '46px'; e.target.style.height = `${Math.min(180, e.target.scrollHeight + 2)}px`; };
@@ -312,7 +329,7 @@ const pin = () => { const b = roll($('#thread')); S.pinned = b.scrollHeight - b.
 $('#menu').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.tab && !$('#menu').open && !$('#files:popover-open')) shut(); });
 document.addEventListener('visibilitychange', go(async () => { if (!document.hidden) { await refresh(); follow(); } }));
-const open = async () => { [S.view, S.words] = await Promise.all([api('view'), api('words')]); if (!S.view.owner) status.proposed = 'Written'; if (S.view.walkins) return draw(); const d = S.view.running?.domain ?? S.view.sites[0]?.domain; if (S.view.sites.some((s) => s.domain === d)) await choose(d); else if (S.view.running && S.view.owner) { S.domain = d; await openRun(S.view.running.id); } else draw(); };
+const open = async () => { [S.view, S.words] = await Promise.all([api('view'), api('words')]); if (!S.view.owner) status.proposed = 'Written'; if (S.view.walkins) { await recall(); return draw(); } const d = S.view.running?.domain ?? S.view.sites[0]?.domain; if (S.view.sites.some((s) => s.domain === d)) await choose(d); else if (S.view.running && S.view.owner) { S.domain = d; await openRun(S.view.running.id); } else draw(); };
 /** When the first look fails, she says so and offers another try. A blank page helps nobody. */
 const begin = () => open().catch((e) => { S.view = null; $('#thread').replaceChildren(h('h1', null, 'I cannot open my files.'), h('p', null, e.message === 'Failed to fetch' ? 'The line to the server is down.' : e.message), h('button.key.dark', { type: 'button', onclick: begin }, 'Try again')); });
 begin();

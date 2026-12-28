@@ -89,3 +89,5 @@ table{border-collapse:collapse;width:100%;line-height:1.45}th,td{border-bottom:1
 .md blockquote{margin:0 0 12px;padding:14px 16px 4px;background:#fff;border-radius:12px;color:var(--ink)}#thread summary.more,#thread .proof a,#thread .proof q,#thread .proof small{color:var(--ink)}#thread .proof{margin:10px 0 0}#thread details{margin:0 0 16px}
 .example{font-size:16px;margin:0 0 14px;padding:10px 14px;border:2px solid var(--ink);border-radius:12px}
 .md .grid{overflow-x:auto;margin-bottom:12px}.md table{border-collapse:collapse;min-width:60%}.md th,.md td{text-align:left;overflow-wrap:normal;word-break:normal;padding:6px 18px 6px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}.md th{font-weight:700}
+.ask .row+label{margin-top:14px}.ask label small{font-weight:400;font-size:15.5px}.back{background:#fff;border-radius:14px;padding:16px 18px;margin:0 0 14px;color:var(--ink)}.back>*+*{margin-top:10px}.back p{margin-bottom:0}.wrote{border-top:1px solid var(--rule);padding:12px 0}.wrote .tick{margin:8px 0 0}
+@media (max-width:560px){.ask .row:has(#want){flex-wrap:wrap}.ask .row:has(#want)>*{flex:1 1 100%}}

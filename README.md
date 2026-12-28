@@ -75,6 +75,8 @@ That starts two services. `http` (8080) is for visitors: they read the examples 
 | SerpApi questions | `GOOGLE_A_DAY`, `GOOGLE_IN_ALL` | `VISITOR_GOOGLE_A_DAY`, `VISITOR_GOOGLE_IN_ALL` |
 | Inquiries | | `WALKINS_A_DAY`, and six a day for one visitor |
 
+Visitors can bring their own question, and leave with one thing to change and the words to paste. Nothing about them is kept unless they press **Remember me**. Then their browser makes a random key, and their website, answers, talk and drafts are stored encrypted with it: the server keeps only a hash of the key, so nobody can open the file without that browser. Pinecone holds the same talk in a namespace of their own, as sealed text. On the next visit she starts with what changed. **Forget me** erases both, and sixty days without a visit does the same.
+
 Nothing runs by itself. To have her review on a schedule, switch it on under Settings and pick the days and the time. That sets an automation on the Sprite, which wakes it, runs the review and lets it sleep again. A deploy or a restart never switches it on.
 
 Tests need no keys: `npm test`. Names and character are all in `src/theme.js`.

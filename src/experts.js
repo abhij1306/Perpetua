@@ -193,9 +193,10 @@ export class Crew {
 - Each is a question a real buyer asks on the way to a purchase, and a good answer names specific businesses or products. How-to and definition questions do not count.
 - 6 to 16 words, one need each, in the language of its buyers (${f.set.language}). Name no brand.
 - Together they cover what it sells, its different buyers, and different stages: finding options, comparing, choosing.
+- Think of the names a good answer would hold. They must be the same kind of thing as this business and its competitors, so that it could stand among them. A shop that sells other makers' goods, or a place people go to, is found by "where to buy", "which shop" or "who": ask which pen to buy and the answer names pens, never the shop.
 - Do not ask it to compare two materials or types: the answer must be a name to buy from. Do not repeat a need in other words.
 - It must be fair: this business really offers what the question asks for. Do not write a question only it could win.`,
-      tools: [tools.search(f, 2), tools.read(f)], finish: { name: 'questions', description: 'Hands over the 5 questions.', parameters: O({ questions: A(O({ text: S('The question'), why: S('Which buyer and need it covers, in a few words') }), 'Exactly 5') }), run: ({ questions: q }) => checkQuestions(q, f.who) } });
+      tools: [tools.search(f, 2), tools.read(f)], finish: { name: 'questions', description: 'Hands over the 5 questions.', parameters: O({ questions: A(O({ text: S('The question'), names: S('What the names in a good answer are, such as online pen shops. The same kind as this business'), why: S('Which buyer and need it covers, in a few words') }), 'Exactly 5') }), run: ({ questions: q }) => checkQuestions(q, f.who) } });
     return list.map((q, i) => ({ id: `q${i + 1}`, ...q }));
   }
   /** Changes a draft the way the owner asked. The specialist who wrote it does the work again, with the same checks. */
