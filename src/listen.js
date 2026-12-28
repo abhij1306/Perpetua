@@ -24,12 +24,13 @@ export class Ears {
     return { engine: 'chatgpt', live: true, model: r.model, text, sources: pages(r.sources ?? []), brands: [...new Set((r.brand_entities ?? []).map((b) => b.title).filter(Boolean))] };
   }
   /** Google's live AI answer, with the pages it cites. SerpApi's few free questions are only the spare. */
-  async google(question, { country = 'us', language = 'en', spare = true } = {}) {
-    if (this.wire) try {
+  async google(question, { country = 'us', language = 'en', spare = true, quick = false, bare = false } = {}) {
+    if (this.wire && !bare && !(quick && this.serpapi)) try {
       const r = await this.demand.ask('serp/google/ai_mode/live/advanced', { keyword: plainly(question) }, 0.005, 170_000), it = (r?.items ?? []).filter((i) => i.markdown), text = tidy(it.map((i) => i.markdown).join('\n\n')); if (!text) throw new Error('Google gave no AI answer to this question.');
       return { engine: 'google', live: true, text, sources: pages(it.flatMap((i) => i.references ?? [])) };
     } catch (e) { if (!this.serpapi || !spare) throw e; }
     if (!this.serpapi) throw new Error("Google's AI answers are not connected.");
+    if (quick && this.wire) try { return await this.google(question, { country, language, bare: true }); } catch { return this.google(question, { country, language, spare: false }); } // SerpApi answers in seconds, which matters to someone waiting
     this.budget.spend('google');
     const r = await this.send(`${this.serpapi}/search?${new URLSearchParams({ engine: 'google_ai_mode', q: question, gl: country, hl: language, output: 'json' })}`, { ms: 90_000 });
     const text = r.reconstructed_markdown || flat(r.text_blocks); if (!text) throw new Error(r.error || 'Google gave no AI answer to this question.');
