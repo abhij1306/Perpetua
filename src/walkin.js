@@ -1,12 +1,12 @@
 // Walk-in inquiries: anyone may ask about one website, without an account. Code does the walk, a small model reads, and the real ChatGPT and Google get one buyer question.
 // Visitors have their own small purses, apart from the owner's, and nothing about their website is written to disk or to memory.
-import { join } from 'node:path'; import { randomBytes } from 'node:crypto';
-import { crawl, readable } from './crawl.js'; import { inspect, summary } from './health.js'; import { linkReport } from './links.js'; import { Budget, resets } from './budget.js'; import { Mind } from './mind.js'; import { Web, domainOf, sameSite } from './web.js'; import { Ears, tally, score, names } from './listen.js'; import { cited } from './cited.js'; import { checkQuestions, shape, RULES } from './experts.js'; import { discover } from './connectors.js'; import { Demand, Kitty, plain } from './demand.js'; import { Purse } from './money.js'; import { searchOwn } from './coverage.js'; import { showLinks, showHealth } from './show.js'; import { VOICE } from './theme.js';
-const { S, A, O } = shape, cap = (n, d) => +(process.env[n] || d), PAGES = 40, NAMES = { chatgpt: 'ChatGPT', google: "Google's AI", 'gemini memory': 'Gemini' };
+import { join } from 'node:path'; import { randomBytes, createHash } from 'node:crypto';
+import { readable } from './crawl.js'; import { inspect, summary } from './health.js'; import { linkReport } from './links.js'; import { Budget, resets } from './budget.js'; import { Mind } from './mind.js'; import { Web, domainOf, sameSite } from './web.js'; import { Ears, tally, score, names } from './listen.js'; import { cited } from './cited.js'; import { checkQuestions, shape, RULES } from './experts.js'; import { discover } from './connectors.js'; import { Demand, Kitty, plain } from './demand.js'; import { Purse } from './money.js'; import { searchOwn } from './coverage.js'; import { showLinks, showHealth } from './show.js'; import { VOICE } from './theme.js'; import { walkApart } from './walker.js';
+const { S, A, O } = shape, cap = (n, d) => +(process.env[n] || d), PAGES = 40, HOUR = cap('WALKINS_AN_HOUR', 20), NAMES = { chatgpt: 'ChatGPT', google: "Google's AI", 'gemini memory': 'Gemini' };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, list = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 export class WalkIns {
-  constructor({ root, main, connect = discover, walk = crawl, fetchPage, send }) {
-    Object.assign(this, { main, connect, walk, fetchPage, send, runs: new Map(), walks: new Map(), busy: new Set(), seen: new Map() });
+  constructor({ root, main, connect = discover, walk = walkApart, fetchPage, send }) {
+    Object.assign(this, { main, connect, walk, fetchPage, send, runs: new Map(), walks: new Map(), busy: new Set(), seen: new Map(), last: [], salt: randomBytes(16).toString('hex') });
     this.own = new Budget(join(root, 'visitors.json'), { caps: { walks: cap('WALKINS_A_DAY', 80), gemini: cap('VISITOR_GEMINI_A_DAY', 90), google: cap('VISITOR_GOOGLE_A_DAY', 14) }, ever: { google: cap('VISITOR_GOOGLE_IN_ALL', 130) } });
     this.kitty = new Kitty(join(root, 'visitors-dataforseo.json'), { aDay: cap('VISITOR_DATAFORSEO_A_DAY_USD', 0.7), total: cap('VISITOR_DATAFORSEO_TOTAL_USD', 4.6), today: () => this.own.today() });
     this.exa = new Kitty(join(root, 'visitors-exa.json'), { name: 'exa', aDay: cap('VISITOR_EXA_A_DAY_USD', 0.2), total: cap('VISITOR_EXA_TOTAL_USD', 1.2), today: () => this.own.today() });
@@ -14,12 +14,16 @@ export class WalkIns {
   }
   /** Visitors spend from their own allowance first. What they use of Gemini also counts for the house, never the other way round. */
   budget() { const { own, main } = this; return { left: (k) => (k === 'gemini' ? Math.min(own.left(k), main.left(k)) : own.left(k)), spend: (k) => { if (k === 'gemini') { if (!main.left(k)) throw Object.assign(new Error("Today's free Gemini calls are used up."), { code: 'budget' }); own.spend(k); main.spend(k); } else own.spend(k); } }; }
+  /** How many went out in the last hour. A script can fill an hour, never the day. */
+  pace() { const since = Date.now() - 36e5; this.last = this.last.filter((t) => t > since); return this.last.length; }
+  /** Whether the counter is open, for the page to say so before anybody types. */
+  state() { return this.own.left('walks') < 1 ? { open: false, again: resets() } : { open: true, ai: this.kitty.left() > 0.01 || this.budget().left('gemini') > 3 }; }
   start(address, from = 'someone') {
     const domain = domainOf(address ?? ''); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) || String(address).length > 200) throw new Error('That is not a website address. Try something like example.com.');
-    const day = this.own.read().day, mine = this.seen.get(from), n = mine?.day === day ? mine.n : 0; if (n >= 6) throw new Error('Six inquiries a day is the house limit for one visitor. Come back tomorrow.');
-    if (this.busy.size >= 3) throw new Error('Three people are at the counter already. Try again in half a minute.'); if (this.own.left('walks') < 1) throw new Error(`The counter is closed for today. It opens again at ${resets().slice(11, 16)} UTC.`);
-    this.own.spend('walks'); this.seen.set(from, { day, n: n + 1 }); if (this.seen.size > 5000) this.seen.clear();
-    const run = { id: randomBytes(9).toString('hex'), domain, kind: 'walkin', title: `Walk-in inquiry: ${domain}`, first: n === 0, started: new Date().toISOString(), events: [] }; this.runs.set(run.id, run); this.busy.add(run.id); for (const [id, r] of this.runs) if (Date.now() - Date.parse(r.started) > 36e5) { this.runs.delete(id); this.walks.delete(id); }
+    const key = createHash('sha256').update(this.salt + from).digest('hex').slice(0, 16), day = this.own.read().day, mine = this.seen.get(key), n = mine?.day === day ? mine.n : 0; if (n >= 6) throw new Error('Six inquiries a day is the house limit for one visitor. Come back tomorrow.');
+    for (const id of this.busy) if (this.runs.get(id)?.from === key) throw new Error('I am still out on your last one. One at a time, please.'); if (this.pace() >= HOUR) throw new Error('Many people are asking right now. Try again in a few minutes.'); if (this.busy.size >= 3) throw new Error('Three people are at the counter already. Try again in half a minute.'); if (this.own.left('walks') < 1) throw new Error(`The counter is closed for today. It opens again at ${resets().slice(11, 16)} UTC.`);
+    this.own.spend('walks'); this.last.push(Date.now()); this.seen.set(key, { day, n: n + 1 }); if (this.seen.size > 5000) this.seen.delete(this.seen.keys().next().value);
+    const run = { id: randomBytes(9).toString('hex'), domain, kind: 'walkin', title: `Walk-in inquiry: ${domain}`, first: n === 0, started: new Date().toISOString(), events: [] }; Object.defineProperty(run, 'from', { value: key }); this.runs.set(run.id, run); this.busy.add(run.id); while (this.walks.size > 11) this.walks.delete(this.walks.keys().next().value); for (const [id, r] of this.runs) if (Date.now() - Date.parse(r.started) > 36e5) { this.runs.delete(id); this.walks.delete(id); }
     const note = (who, text, type = 'step', more) => run.events.push({ n: run.events.length, at: new Date().toISOString(), who, type, text: String(text).slice(0, 1500), ...more });
     this.done = this.look(run, note).catch((e) => { run.problem = /ENOTFOUND|EAI_AGAIN/.test(e.message) ? 'There is no website at that address.' : `The website did not open: ${e.message.slice(0, 160)}`; note('perpetua', run.problem, 'problem'); }).finally(() => { run.ended = new Date().toISOString(); this.busy.delete(run.id); }); return run;
   }

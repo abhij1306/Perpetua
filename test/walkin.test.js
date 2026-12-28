@@ -1,5 +1,5 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { mkdtempSync, existsSync, readdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { WalkIns } from '../src/walkin.js'; import { Budget } from '../src/budget.js'; import { crawl } from '../src/crawl.js'; import { handler } from '../server.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { mkdtempSync, existsSync, readdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { WalkIns } from '../src/walkin.js'; import { walkApart } from '../src/walker.js'; import { Budget } from '../src/budget.js'; import { crawl } from '../src/crawl.js'; import { handler } from '../server.js';
 const dir = () => mkdtempSync(join(tmpdir(), 'walkin-')), html = `<html lang="en"><head><title>Oak desks for small homes</title><meta name="description" content="Desks"></head><body><h1>Oak desks</h1><p>${'Oakley builds oak desks by hand and ships them flat to small homes every week. '.repeat(9)}</p></body></html>`;
 const open = async (url) => ({ url, status: /\/$/.test(url) ? 200 : 404, first: 200, via: [], ms: 5, type: 'text/html', html: /\/$/.test(url) ? html : 'gone', header_robots: '' });
 const say = (name, args) => ({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name, args } }] } }] });
@@ -21,6 +21,14 @@ test('a visitor can talk to her about what she found, from that inquiry only and
   w.send = async (url, o) => { const t = o?.body?.tools?.[0]?.functionDeclarations?.map((f) => f.name) ?? []; if (!t.includes('look_for')) return inner(url, o); heard = JSON.stringify(o.body.contents); return n++ ? say('answer', { text: 'Say small homes on the front page.', show: 'health' }) : say('look_for', { words: 'oak desks' }); };
   assert.deepEqual(await w.talk(run.id, 'What first?'), { text: 'Say small homes on the front page.', show: 'health' }); assert.match(heard, /Pine & Co is the usual advice/); assert.match(heard, /What first/); await assert.rejects(w.talk('nope', 'x'), /gone/); await assert.rejects(w.talk(run.id, ' '), /Ask me/);
   for (let i = 0; i < 7; i++) await w.talk(run.id, 'And?'); await assert.rejects(w.talk(run.id, 'And?'), /Eight questions/);
+});
+test('a website that never ends or eats memory ends only its own walk', async () => {
+  const f = join(dir(), 'w.mjs'); writeFileSync(f, "import { workerData as d } from 'node:worker_threads'; if (d.walk === 'slow') for (;;); const a = []; for (;;) a.push(new Array(1e5).fill(d));"); const t = Date.now();
+  await assert.rejects(walkApart('slow', { script: f, ms: 400 }), /too long/); assert.ok(Date.now() - t < 3000); await assert.rejects(walkApart('big', { script: f, mb: 20 }), /too big/);
+});
+test('a script can fill an hour but not the day, and one visitor holds one seat', async () => {
+  const { w } = counter('x', { walks: 80, gemini: 0, google: 0 }); let go; const gate = new Promise((r) => (go = r)), walk = w.walk; w.walk = async (...a) => { await gate; return walk(...a); }; w.start('oak.example', 'a'); assert.throws(() => w.start('oak.example', 'a'), /One at a time/); go(); await w.done; w.walk = walk;
+  for (let i = 0; i < 19; i++) { w.start('oak.example', `v${i}`); await w.done; } assert.throws(() => w.start('oak.example', 'late'), /few minutes/); assert.equal(w.own.read().walks, 20); assert.ok(w.walks.size <= 12); assert.equal(w.state().open, true); w.own.caps.walks = 20; assert.equal(w.state().open, false);
 });
 test('one visitor has six tries a day, and inside addresses are refused', async () => {
   const { w } = counter('x', { walks: 99, gemini: 0, google: 0 }); for (const a of ['localhost', '127.0.0.1', '', 'http://[::1]/']) assert.throws(() => w.start(a), /not a website/, a); for (let i = 0; i < 6; i++) { w.start('oak.example', 'me'); await w.done; } assert.throws(() => w.start('oak.example', 'me'), /Six inquiries/); w.start('oak.example', 'you'); await w.done;

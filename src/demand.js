@@ -8,6 +8,7 @@ export class Kitty {
   constructor(file, { aDay = +(process.env.DATAFORSEO_A_DAY_USD || 0.5), total = +(process.env.DATAFORSEO_TOTAL_USD || 5), name, today = () => new Date().toISOString().slice(0, 10) } = {}) { Object.assign(this, { file, aDay, total, today, name }); }
   read() { return existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : { total: 0, days: {} }; }
   add(usd, u = this.read(), day = this.today()) { u.total += usd; u.days[day] = (u.days[day] ?? 0) + usd; mkdirSync(dirname(this.file), { recursive: true }); writeFileSync(`${this.file}.new`, JSON.stringify(u)); renameSync(`${this.file}.new`, this.file); }
+  left() { const u = this.read(); return Math.max(0, Math.min(this.aDay - (u.days[this.today()] ?? 0), this.total - u.total)); }
   hold(most) { const u = this.read(), day = this.today(); if ((u.days[day] ?? 0) + most > this.aDay || u.total + most > this.total) throw Object.assign(new Error(this.name === 'exa' ? 'The budget for web searches is used up for now.' : 'The DataForSEO budget is used up for now.'), { code: 'spent' }); this.add(most); return (cost) => { if (Number.isFinite(cost)) this.add(cost - most, undefined, day); }; }
 }
 export class Demand {

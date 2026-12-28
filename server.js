@@ -19,7 +19,7 @@ export function handler(desk, owner, walkins) {
       const { pathname: path, searchParams: q } = new URL(req.url, 'http://x');
       if (req.method === 'GET') {
         if (path === '/health') return send(200, { ok: true });
-        if (path === '/api/view') return send(200, { ...desk.view(owner), walkins: !!walkins }); if (path === '/api/words') return send(200, words);
+        if (path === '/api/view') return send(200, { ...desk.view(owner), walkins: walkins ? walkins.state() : false }); if (path === '/api/words') return send(200, words);
         if (path === '/api/rounds' && owner) return send(200, { rounds: !!desk.rounds, result: desk.result });
         if (path === '/api/walkin' && walkins) return send(200, walkins.watch(q.get('id'), +q.get('since') || 0));
         if (path === '/api/open') return send(200, desk.open(owner, q.get('domain'))); if (path === '/api/run') return send(200, desk.watch(owner, q.get('domain'), q.get('id'), +q.get('since') || 0));
@@ -29,7 +29,7 @@ export function handler(desk, owner, walkins) {
       if (!/^application\/json/.test(req.headers['content-type'] ?? '') || !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'])) return send(403, { error: 'Only from this page.' });
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 40_000) return send(413, { error: 'Too long.' }); }
       if (visit && path === '/api/walkask') { const b = JSON.parse(raw || '{}'); return send(200, { ok: true, ...await walkins.talk(b.id, b.text) }); }
-      if (visit) return send(200, { ok: true, run: walkins.start(JSON.parse(raw || '{}').address, String(req.headers['fly-client-ip'] ?? req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0].trim()).id });
+      if (visit) return send(200, { ok: true, run: walkins.start(JSON.parse(raw || '{}').address, String(req.headers['fly-client-ip'] ?? String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').at(-1)).trim()).id });
       const run = await act(JSON.parse(raw || '{}')); send(200, { ok: true, ...(run && typeof run === 'object' ? run : { run }) });
     } catch (e) { send(400, { error: e.message }); }
   };
@@ -37,5 +37,5 @@ export function handler(desk, owner, walkins) {
 const DOORS = { visitors: [8080, false], owner: [3000, true] };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const desk = new Desk(), doors = process.env.DOOR ? [process.env.DOOR] : Object.keys(DOORS); if (doors.includes('owner')) desk.tidy(); // two programs share the files, and only the owner's writes them
-  for (const d of doors) { const [port, owner] = DOORS[d]; http.createServer(handler(desk, owner, owner ? null : new WalkIns({ root: desk.store.root, main: desk.budget }))).listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Perpetua's ${d} door is open`)); }
+  for (const d of doors) { const [port, owner] = DOORS[d]; Object.assign(http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, handler(desk, owner, owner ? null : new WalkIns({ root: desk.store.root, main: desk.budget }))), { maxConnections: 300 }).listen(+(process.env[`${d.toUpperCase()}_PORT`] || port), '0.0.0.0', () => console.log(`Perpetua's ${d} door is open`)); }
 }

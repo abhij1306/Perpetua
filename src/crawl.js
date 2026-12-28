@@ -28,7 +28,7 @@ export function readPage(html, url) {
   return {
     title: flat(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(clean)?.[1] ?? ''), description: metaOf(clean, 'description') ?? '', robots: (metaOf(clean, 'robots') ?? '').toLowerCase(), canonical: canonical ? tidy(attr(canonical, 'href') ?? '', url) : null,
     lang: attr(/<html\b[^>]*>/i.exec(clean)?.[0] ?? '', 'lang') ?? '', headings: [...clean.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map((m) => ({ level: +m[1], text: flat(m[2]).slice(0, 160) })).slice(0, 80),
-    text: text.slice(0, 24_000), words: text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length, links: [...linksIn(body, 'body'), ...frame.flatMap((f) => linksIn(f, 'menu'))],
+    text: text.slice(0, 24_000), words: text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length, links: [...linksIn(body, 'body'), ...frame.flatMap((f) => linksIn(f, 'menu'))].slice(0, 3000),
     markup: markup.filter(Boolean).map((x) => ({ type: [x['@type']].flat().join(', '), keys: Object.keys(x).slice(0, 40), name: typeof x.name === 'string' ? x.name.slice(0, 120) : undefined })).slice(0, 30), broken_markup: broken,
     images: images.length, images_without_alt: images.filter((t) => attr(t, 'alt') === undefined).length, og: !!metaOf(clean, 'og:title'), scripts: (clean.match(/<script\b/gi) ?? []).length,
     dates: [...new Set([...clean.matchAll(/"date(?:Published|Modified)"\s*:\s*"([^"]+)/g)].map((m) => m[1]).concat([...clean.matchAll(/<time\b[^>]*datetime=["']([^"']+)/gi)].map((m) => m[1])))].slice(0, 4), author: /"author"\s*:|rel=["']author|class=["'][^"']*\b(author|byline)\b/i.test(clean),
