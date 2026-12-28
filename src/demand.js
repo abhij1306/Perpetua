@@ -19,7 +19,7 @@ export class Demand {
   async once(key, get) { const old = this.saved[key]; if (this.fresh(old)) return old; const x = { ...(await get()), at: this.now(), market: `${this.country}/${this.language}` }; this.saved[key] = x; for (const [k, v] of Object.entries(this.saved)) if (!this.fresh(v)) delete this.saved[k]; this.learn(x); this.keep('searches', this.saved); return x; }
   /** DataForSEO Labs. One task costs about $0.012 and $0.00012 for each search it returns. */
   async labs(path, body, most) { return ((await this.ask(`dataforseo_labs/google/${path}/live`, body, 0.015 + 0.00012 * most))?.items ?? []); }
-  async ask(path, body, most, ms = 90_000) {
+  async ask(path, body, most, ms = 90_000) { // a call that is given up on still counts as paid
     if (!this.dataforseo) throw new Error('This needs DataForSEO, and it is not connected.'); const settle = this.kitty.hold(most), where = { location_name: new Intl.DisplayNames(['en'], { type: 'region' }).of(this.country.toUpperCase()), language_code: this.language };
     const r = await this.send(`${this.dataforseo}/v3/${path}`, { body: [{ ...body, ...where }], ms }); settle(r.cost); const t = r.tasks?.[0]; if (t?.status_code !== 20000) throw new Error(`DataForSEO: ${t?.status_message ?? r.status_message ?? 'no answer'}`); return t.result?.[0];
   }

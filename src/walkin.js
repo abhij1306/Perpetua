@@ -48,9 +48,9 @@ export class WalkIns {
       const all = [...new Set([...site.competitors, ...found])].filter((n) => !names(card.name, n) && !names(n, card.name)); site.competitors = all.filter((n) => !all.some((m) => m !== n && names(n, m))); const r = { question: 'q1', text: card.question, engine: a.engine, model: a.model, measured: true, answer: a.text, sources: a.sources, ...score(a, site) }; said.push(r); run.file.answers = { latest: { date, readings: [...said] }, past: [{ date, tally: tally(said) }] };
       tell('', `${NAMES[r.engine]} ${r.named ? `names ${card.name}${r.named_before_competitors && r.competitors.length ? ' first' : ''}` : `does not name ${card.name}`}${r.competitors.length ? `${r.named ? ', next to' : '. It names'} ${list(r.competitors.slice(0, 5))}` : ''}.`, 'finding');
     };
-    const put = async (who, label) => { tell('', `Puts it to ${label}. A live answer can take a minute`); let a; try { a = await ears[who](card.question, { ...site, spare, quick: spare }); } catch (e) { return void tell('', `No answer from ${label}: ${e.message.slice(0, 120)}`, 'back'); } await hear(a); };
+    const put = async (who, label) => { tell('', `Puts it to ${label}. A live answer can take a minute`); let a; try { a = await ears[who](card.question, { ...site, spare, wait: 75_000 }); } catch (e) { return void tell('', `No answer from ${label}: ${e.message.slice(0, 120)}`, 'back'); } await hear(a); };
     await Promise.all([ears.wire && put('chatgpt', 'ChatGPT'), (ears.wire || (k.serpapi && spare)) && put('google', "Google's AI")]); if (!said.length) { tell('', 'Asks Gemini, which answers from memory'); await hear(await ears.gemini(card.question)); }
-    said.sort((x, y) => (x.engine > y.engine) - (x.engine < y.engine)); let behind = [];
+    said.sort((x, y) => (x.engine > y.engine) - (x.engine < y.engine)); run.file.answers.latest.readings = [...said]; let behind = [];
     if (said.some((r) => !r.named && r.sources.length)) behind = await cited(web, said, site, { most: 8, note: at('listener', 3) });
     tell('', `${said.length > 1 ? `${said.length} answers are` : 'The answer is'} on file, word for word.${behind.length ? ` I opened ${plural(behind.length, 'page')} behind ${said.length > 1 ? 'them' : 'it'}.` : ''}`, 'report'); await map; return { card, said, pages: behind, doors: await doors };
   }
