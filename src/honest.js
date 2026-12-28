@@ -9,3 +9,15 @@ export const overreach = (text) => sentences(text).filter(beyond).map((s) => s.t
 /** The same text without them. */
 export const sober = (text) => sentences(text).filter((s) => !beyond(s)).join('').trim();
 export const TOO_FAR = (list) => `Nobody can know this: ${list.map((s) => `"${s}"`).join(' ')} Say what was seen instead (who was named, how many times, what the page says), and call a guess a guess.`;
+
+/** Sentences that say an AI named, or did not name, the brand when the count says otherwise. readings: [{ engine, named }], label: engine -> name. */
+const NAMED = '(?:nam|mention|recommend|list|suggest)(?:e|ed|es|s|ing)?', brandNear = (s, brand) => s.toLowerCase().includes(brand.toLowerCase()) || /\byou(?:r (?:site|brand|business|shop|company))?\b/i.test(s);
+export function miscounts(text, readings, brand, label = (e) => e) {
+  if (!readings.length || !brand) return []; const yes = readings.filter((r) => r.named), no = readings.filter((r) => !r.named);
+  return String(text).replace(/\*\*/g, '').split(/(?<=[.!?])\s+|\n+/).filter((s) => brandNear(s, brand)).filter((s) => {
+    const who = `(?:${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|you)\\b`;
+    if (yes.length && new RegExp(`\\b(?:neither|none|no ai|nobody|not one)\\b[^,;]*\\b${NAMED}\\s+${who}`, 'i').test(s)) return true;
+    if (no.length && readings.length > 1 && new RegExp(`\\b(?:both|all)\\b[^,;]*\\b${NAMED}\\s+${who}`, 'i').test(s)) return true;
+    return readings.some((r) => { const e = (label(r.engine) ?? r.engine).split(/['’]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), not = new RegExp(`${e}[^,;]{0,40}(?:\\bnot\\b|n['’]t|\\bnever\\b)\\s+${NAMED}\\s+${who}`, 'i').test(s); return r.named ? not : !not && new RegExp(`${e}(?:['’]s AI)?(?: \\w+)?\\s+${NAMED}\\s+${who}`, 'i').test(s); });
+  });
+}
