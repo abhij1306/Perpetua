@@ -16,7 +16,7 @@ export const SETTINGS = [
   { key: 'rivals', scope: 'site', group: 'The market', label: 'Competitors', type: 'lines', value: [], help: 'One per line. Add the website after a comma: Acme, acme.com', read: lines(10) },
   { key: 'country', scope: 'site', group: 'The market', label: 'Country', type: 'short', value: 'us', help: 'Two letters. Where her Google questions are asked from.', read: letters2 },
   { key: 'language', scope: 'site', group: 'The market', label: 'Language', type: 'short', value: 'en', help: 'Two letters.', read: letters2 },
-  ...EXPERTS.map((k) => ({ key: `team_${k}`, scope: 'site', group: 'Who works for you', label: FAMILY[k].job, who: k, type: 'choice', options: TEAM, value: ['site', 'links'].includes(k) ? 'always' : 'auto', help: FAMILY[k].line, read: one(TEAM) })),
+  ...EXPERTS.map((k) => ({ key: `team_${k}`, scope: 'site', group: 'Who works for you', label: FAMILY[k].job, who: k, type: 'choice', options: TEAM, value: 'auto', help: FAMILY[k].line, read: one(TEAM) })),
   { key: 'pages', scope: 'site', group: 'How far she goes', label: 'Pages to walk', type: 'number', min: 10, max: 400, value: 150, help: 'On each review.', read: number(10, 400) },
   { key: 'focus', scope: 'site', group: 'How far she goes', label: 'Pages that matter most', type: 'lines', value: [], help: 'Addresses, one per line. They are always read, and come first.', read: lines(20, 300) },
   { key: 'ignore', scope: 'site', group: 'How far she goes', label: 'Parts to stay out of', type: 'lines', value: [], help: 'The start of the path, one per line, such as /archive', read: (v) => lines(20, 200)(v).map((x) => (x.startsWith('/') ? x : `/${x}`)).filter((x) => x !== '/') },

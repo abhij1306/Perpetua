@@ -1,7 +1,7 @@
-import { cited } from '../src/cited.js';
+import { cited, missingFrom } from '../src/cited.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { allowed, checkAccess } from '../src/access.js'; import { publicUrl, textFrom, Web, sameSite } from '../src/web.js'; import { score, Ears, tally } from '../src/listen.js';
+import { allowed, checkAccess } from '../src/access.js'; import { publicUrl, textFrom, Web, sameSite } from '../src/web.js'; import { again, names, score, Ears, tally } from '../src/listen.js';
 import { compare } from '../src/tally.js'; import { Budget, resets } from '../src/budget.js'; import { Mind } from '../src/mind.js'; import { checkQuestions, needProof } from '../src/experts.js'; import { Store } from '../src/store.js';
 const dir = () => mkdtempSync(join(tmpdir(), 'perpetua-'));
 const site = { name: 'Oak & Pine', aliases: [], domain: 'oakpine.example', competitors: ['Birchly', 'Elm'] };
@@ -30,6 +30,13 @@ test('a quote must really be on the page it names', () => {
 test('scoring an answer: whole names, order and own citation', () => {
   const s = score({ text: 'Try Birchly first. Elmwood is fine. Then Oak & Pine.', sources: ['https://www.oakpine.example/desks', 'https://blog.example/top'] }, site);
   assert.deepEqual([s.named, s.named_before_competitors, s.cited, s.competitors], [true, false, true, ['Birchly']]); assert.ok(!sameSite('https://notoakpine.example', 'oakpine.example'));
+});
+test('one company, however an answer spells it', () => {
+  const who = { ...site, competitors: ['Acme AI', 'Monday.com'] }, heard = (text) => score({ text, sources: [] }, who).competitors;
+  for (const t of ['Acme AI', 'Acme.AI', 'AcmeAI', 'acme-ai']) assert.deepEqual(heard(`Try ${t}, it is fine.`), ['Acme AI'], t);
+  assert.deepEqual(heard('Acme aims high on Monday. Come back later.'), []); assert.equal(names('anything', '...'), false);
+  assert.ok(!names('This is a profound change.', 'Profound') && names('Try Profound first.', 'Profound') && names('try birchly', 'birchly'));
+  const old = { measured: true, answer: 'Acme.AI or Zed', sources: [], competitors: [], strangers: ['Acme.AI', 'Zed'] }; const now = again(old, who); assert.deepEqual([now.competitors, now.strangers], [['Acme AI'], ['Zed']]); assert.equal(again({ measured: false }, who).competitors, undefined);
 });
 test('a failed question is not measured, and never counts as not named', async () => {
   const ears = new Ears({ mind: { gemini: 'x', ask: async (_, q) => { if (q === 'b') throw new Error('busy'); return { model: 'm', text: 'Oak & Pine' }; } } });
@@ -63,8 +70,11 @@ test('cited pages: only from lost answers, and who is really on them', async () 
   const web = new Web({ fetchPage: async (url) => ({ url, status: url.includes('gone') ? 404 : 200, type: 'text/html', html: `<p>${page}</p>` }) });
   const site = { name: 'Pip', domain: 'pip.example', competitors: ['Plausible', 'Fathom Analytics', 'Fathom'] }, r = (question, named, sources) => ({ question, measured: true, named, sources });
   const all = await cited(web, [r('q1', false, ['https://list.example/a#x', 'https://plausible.io/b', 'https://gone.example/', 'https://pip.example/']), r('q2', true, ['https://won.example/']), r('q3', false, ['https://list.example/a'])], site);
-  assert.deepEqual(all.map((p) => p.url), ['https://list.example/a', 'https://gone.example/', 'https://plausible.io/b']);
-  assert.deepEqual(all[0], { url: 'https://list.example/a', questions: ['q1', 'q3'], owner: null, opened: true, named: false, competitors: ['Plausible', 'Fathom'] }); assert.ok(!all[1].opened); assert.equal(all[2].owner, 'Plausible');
+  assert.deepEqual(all.map((p) => p.url), ['https://list.example/a', 'https://plausible.io/b', 'https://gone.example/']);
+  assert.deepEqual(all[0], { url: 'https://list.example/a', questions: ['q1', 'q3'], answers: 2, engines: [], owner: null, opened: true, named: false, competitors: ['Plausible', 'Fathom'], names: 2 }); assert.equal(all[1].owner, 'Plausible'); assert.equal(all[2].owner, 'gone.example', 'a front page belongs to its company');
+  assert.deepEqual(missingFrom(all).map((p) => p.url), ['https://list.example/a']);
+  const twice = await cited(web, [{ ...r('q1', false, ['https://www.vendor.example/best-tools?utm_x=1&device=c']), brands: ['Vendor', 'Pip'] }, r('q1', false, ['https://vendor.example/best-tools/', 'https://chatgpt.com/plugins/x'])], site);
+  assert.deepEqual(twice.map((p) => [p.url, p.answers, p.vendor, p.owner]), [['https://www.vendor.example/best-tools', 2, 'Vendor', null]], 'one page is counted once per answer, whatever tail its address has');
 });
 
 test('a shortened quote counts only when every piece is on the page', () => {

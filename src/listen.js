@@ -1,14 +1,24 @@
 // Asking AI what a buyer would ask, and scoring the answer. The scoring is plain code, so two mornings are always compared the same way.
 import { call } from './connectors.js';
 import { domainOf, sameSite } from './web.js';
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-export const names = (text, name) => !!name && new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+/** A name as a pattern. "Acme AI", "Acme.AI" and "AcmeAI" are the same company. */
+const esc = (s) => s.trim().split(/[\s.-]+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\u00a0.-]{0,2}') || '(?!)';
+/** Where a name first stands in a text, or -1. A brand that is one ordinary word, such as Profound, does not count when the text writes it small. */
+export function whereNamed(text, name) {
+  if (!name) return -1; const small = /^\p{L}+$/u.test(name.trim()) && name !== name.toLowerCase();
+  for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, 'giu'))) if (!small || m[0] !== m[0].toLowerCase()) return m.index; return -1;
+}
+export const names = (text, name) => whereNamed(text, name) >= 0;
 export function score(answer, site) {
-  const said = answer.text.replace(/\]\([^)\s]*\)/g, ']'), at = (n) => { const m = new RegExp(`(?<![\\p{L}\\p{N}])${esc(n)}(?![\\p{L}\\p{N}])`, 'iu').exec(said); return m ? m.index : -1; }; // a name inside a link's address is not a recommendation
+  const said = answer.text.replace(/\]\([^)\s]*\)/g, ']'), at = (n) => whereNamed(said, n); // a name inside a link's address is not a recommendation
   const first = (list) => Math.min(...list.map(at).filter((i) => i >= 0), Infinity), us = first([site.name, ...(site.aliases ?? []), site.domain].filter(Boolean));
   const others = (site.competitors ?? []).filter((c) => at(c) >= 0).sort((a, b) => at(a) - at(b));
   return { named: us < Infinity, named_before_competitors: us < Infinity && us <= first(site.competitors ?? []), cited: answer.sources.some((s) => sameSite(s, site.domain)), competitors: others, source_sites: [...new Set(answer.sources.map(domainOf))].filter(Boolean) };
 }
+/** Companies an answer named that are neither the site nor a competitor on file. */
+export const unknown = (brands, site) => brands.filter((b) => ![site.name, ...(site.aliases ?? []), ...(site.competitors ?? [])].some((k) => names(b, k) || names(k, b))).slice(0, 12);
+/** Scores a stored answer again, so a change of names or competitors counts for every day alike. */
+export const again = (r, site) => (r.measured && r.answer ? { ...r, ...score({ text: r.answer, sources: r.sources ?? [] }, site), ...(r.brands ? { strangers: unknown(r.brands, site) } : r.strangers ? { strangers: unknown(r.strangers, site) } : {}) } : r);
 /** A live answer as words: without its pictures, highlight marks and footnote links. */
 const tidy = (s) => String(s ?? '').replace(/\\([[\]().:!+#~=&-])/g, '$1').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/`?\s*\[Highlight (start|end)\]\s*`?/gi, ' ').replace(/\[\[\d+\]\]\([^)]*\)/g, '').replace(/\u2060/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 const pages = (list) => [...new Set(list.map((x) => x?.url).filter(Boolean).map((u) => u.replace(/([?&])utm_[^&#]*&?/g, '$1').replace(/[?&](?=#|$)/, '')))];
@@ -45,7 +55,7 @@ export class Ears {
     const out = [];
     await Promise.all(questions.flatMap((q) => engines.flatMap((e) => Array.from({ length: this.wire && LIVE.includes(e) ? TWICE : 1 }, (_, n) => [e, n + 1])).map(async ([e, time]) => {
       if (time === 1) note('listener', `Asks ${{ chatgpt: 'ChatGPT', google: "Google's AI", gemini: 'Gemini', claude: 'Claude' }[e]}${this.wire && LIVE.includes(e) && TWICE > 1 ? ', twice' : ''}: ${q.text}`, 'step');
-      try { const a = await this[e](q.text, { ...site, spare: time === 1 }); out.push({ question: q.id, text: q.text, engine: a.engine, model: a.model, time, measured: true, answer: a.text, sources: a.sources, ...score(a, site), ...(a.brands?.length ? { strangers: a.brands.filter((b) => ![site.name, ...(site.aliases ?? []), ...(site.competitors ?? [])].some((k) => names(b, k) || names(k, b))).slice(0, 12) } : {}) }); }
+      try { const a = await this[e](q.text, { ...site, spare: time === 1 }); out.push({ question: q.id, text: q.text, engine: a.engine, model: a.model, time, measured: true, answer: a.text, sources: a.sources, ...score(a, site), ...(a.brands?.length ? { brands: a.brands.slice(0, 30), strangers: unknown(a.brands, site) } : {}) }); }
       catch (err) { if (err.code === 'stopped') throw err; out.push({ question: q.id, text: q.text, engine: LIVE.includes(e) ? e : `${e} memory`, time, measured: false, why: err.message.slice(0, 200) }); }
     })));
     const order = (r) => questions.findIndex((q) => q.id === r.question); return out.sort((a, b) => order(a) - order(b));
