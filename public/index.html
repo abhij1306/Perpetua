@@ -7,12 +7,14 @@
 <body data-pane="wire">
 <aside id="cabinet" aria-label="Files and log"></aside>
 <main id="room">
-  <header id="board" aria-label="The team"></header>
-  <section id="wire" aria-label="What is happening" tabindex="-1"></section>
+  <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
+  <div id="view">
+    <section id="wire" aria-label="What is happening" tabindex="-1"></section>
+    <aside id="board" aria-label="The team"></aside>
+    <section id="folder" aria-label="The case file"></section>
+  </div>
   <form id="slip" autocomplete="off"></form>
 </main>
-<section id="folder" aria-label="The case file"></section>
-<nav id="tabs" aria-label="Views"></nav>
 <div id="notice" role="status" aria-live="polite"></div>
 <noscript>This desk needs JavaScript.</noscript>
 <script type="module" src="app.js"></script>
