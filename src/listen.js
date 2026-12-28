@@ -43,12 +43,12 @@ export class Ears {
   /** Asks every tracked question in the same words. A failed question is not measured, and never counts as "not named". */
   async round(site, questions, note = () => {}, engines = this.engines) {
     const out = [];
-    for (const q of questions) await Promise.all(engines.flatMap((e) => Array.from({ length: this.wire && LIVE.includes(e) ? TWICE : 1 }, (_, n) => [e, n + 1])).map(async ([e, time]) => {
+    await Promise.all(questions.flatMap((q) => engines.flatMap((e) => Array.from({ length: this.wire && LIVE.includes(e) ? TWICE : 1 }, (_, n) => [e, n + 1])).map(async ([e, time]) => {
       if (time === 1) note('listener', `Asks ${{ chatgpt: 'ChatGPT', google: "Google's AI", gemini: 'Gemini', claude: 'Claude' }[e]}${this.wire && LIVE.includes(e) && TWICE > 1 ? ', twice' : ''}: ${q.text}`, 'step');
       try { const a = await this[e](q.text, { ...site, spare: time === 1 }); out.push({ question: q.id, text: q.text, engine: a.engine, model: a.model, time, measured: true, answer: a.text, sources: a.sources, ...score(a, site), ...(a.brands?.length ? { strangers: a.brands.filter((b) => ![site.name, ...(site.aliases ?? []), ...(site.competitors ?? [])].some((k) => names(b, k) || names(k, b))).slice(0, 12) } : {}) }); }
       catch (err) { if (err.code === 'stopped') throw err; out.push({ question: q.id, text: q.text, engine: LIVE.includes(e) ? e : `${e} memory`, time, measured: false, why: err.message.slice(0, 200) }); }
-    }));
-    return out;
+    })));
+    const order = (r) => questions.findIndex((q) => q.id === r.question); return out.sort((a, b) => order(a) - order(b));
   }
 }
 /** DataForSEO reads % and + in a question as code. */
