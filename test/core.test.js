@@ -42,7 +42,7 @@ test('a failed question is not measured, and never counts as not named', async (
   const ears = new Ears({ mind: { gemini: 'x', ask: async (_, q) => { if (q === 'b') throw new Error('busy'); return { model: 'm', text: 'Oak & Pine' }; } } });
   const r = await ears.round(site, [{ id: 'q1', text: 'a' }, { id: 'q2', text: 'b' }]); assert.deepEqual(r.map((x) => x.measured).sort(), [false, true]); assert.deepEqual(tally(r)['gemini memory'], { asked: 1, named: 1, cited: 0, competitors: {} });
 });
-test('the Bookkeeper is fair', () => {
+test('results are judged fairly', () => {
   const day = (date, t, o) => ({ date, readings: [{ question: 'q1', engine: 'google', measured: true, named: t }, { question: 'q2', engine: 'google', measured: true, named: o }] }), fix = { id: 'f', title: 'x', live_on: '2026-01-03', questions: ['q1'] };
   const h = (t, o) => [day('2026-01-01', false, false), day('2026-01-02', false, false), day('2026-01-03', false, false), day('2026-01-08', t, o), day('2026-01-09', t, o), day('2026-01-10', t, o)];
   assert.equal(compare(fix, h(true, false), '2026-01-05').verdict, 'too early'); assert.equal(compare(fix, h(true, false), '2026-01-10').verdict, 'moved up'); assert.equal(compare(fix, h(true, true), '2026-01-10').verdict, 'unclear');

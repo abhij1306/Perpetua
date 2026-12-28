@@ -1,22 +1,20 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffc93c">
 <title>Perpetua</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
 </head>
 <body data-pane="wire">
-<aside id="cabinet" aria-label="Files and log"></aside>
+<section id="say" aria-label="Perpetua"></section>
 <main id="room">
   <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
-  <div id="view">
-    <section id="wire" aria-label="What is happening" tabindex="-1"></section>
-    <aside id="board" aria-label="The team"></aside>
-    <section id="folder" aria-label="The case file"></section>
-  </div>
-  <form id="slip" autocomplete="off"></form>
+  <section id="wire" aria-label="My work" tabindex="-1"></section>
+  <section id="folder" aria-label="What I found"></section>
 </main>
+<form id="slip" autocomplete="off"></form>
+<dialog id="menu" aria-label="Websites and past work"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
-<noscript>This desk needs JavaScript.</noscript>
+<noscript>This page needs JavaScript.</noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

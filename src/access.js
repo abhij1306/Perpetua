@@ -1,4 +1,4 @@
-// What the Site Inspector measures: can AI reach this page, and are the words really in it? Plain code, so the facts are never guessed.
+// What site health measures: can AI reach this page, and are the words really in it? Plain code, so the facts are never guessed.
 import { get, textFrom } from './web.js';
 export const BOTS = [['Googlebot', 'search'], ['Bingbot', 'search'], ['OAI-SearchBot', 'AI search'], ['Claude-SearchBot', 'AI search'], ['PerplexityBot', 'AI search'], ['ChatGPT-User', 'opens pages for a user'], ['Claude-User', 'opens pages for a user'], ['GPTBot', 'training'], ['ClaudeBot', 'training'], ['Google-Extended', 'training']];
 /** The longest matching rule wins, and Allow wins a tie, as in RFC 9309. */

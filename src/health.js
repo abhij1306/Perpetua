@@ -1,4 +1,4 @@
-// The Inspector's rules. Each rule looks at what the crawl measured, and names the pages it is about.
+// The site health rules. Each rule looks at what the crawl measured, and names the pages it is about.
 import { BOTS, allowed } from './access.js'; import { indexable, readable } from './crawl.js';
 const path = (u) => { try { const x = new URL(u); return x.pathname + x.search; } catch { return u; } };
 const UTILITY = /\/(login|log-in|signin|sign-in|signup|sign-up|register|cart|checkout|account|search|privacy|terms|cookies?|legal|imprint|impressum|tags?|authors?|page)(\/|$|-)/i;

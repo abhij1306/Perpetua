@@ -1,4 +1,4 @@
-// The Bookkeeper: compares answers from before a fix went live with answers after it. Sums only, no opinions.
+// Results: compares answers from before a fix went live with answers after it. Sums only, no opinions.
 const DAY = 864e5, days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 const share = (rows) => { const m = rows.filter((r) => r.measured); return { named: m.filter((r) => r.named).length, of: m.length, rate: m.length ? m.filter((r) => r.named).length / m.length : null }; };
 /** history: [{ date, readings }], oldest first. Uses the last 3 mornings before the fix and the last 3 so far. */
