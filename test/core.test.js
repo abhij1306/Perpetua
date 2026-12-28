@@ -1,4 +1,5 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import { cited } from '../src/cited.js';
+import { Auntie } from '../src/auntie.js'; import test from 'node:test'; import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { allowed, checkAccess } from '../src/access.js'; import { publicUrl, textFrom, Web, sameSite } from '../src/web.js'; import { score, Ears, tally } from '../src/listen.js';
 import { compare } from '../src/tally.js'; import { Budget } from '../src/budget.js'; import { Mind } from '../src/mind.js'; import { checkQuestions, needProof } from '../src/crew.js'; import { Store } from '../src/store.js';
@@ -56,3 +57,32 @@ test('tracked questions are fair', () => {
   assert.equal(checkQuestions(ok, site).length, 5); assert.throws(() => checkQuestions([{ text: 'Is Birchly better than other desk makers?' }, ...ok.slice(1)], site), /names a brand/); assert.throws(() => checkQuestions([{ text: 'How do I clean my wooden desk at home?' }, ...ok.slice(1)], site), /advice/);
 });
 test('each website has its own folder, and odd names are refused', () => { const s = new Store(dir()); s.write('a.example', 'site.json', { domain: 'a.example' }); assert.equal(s.sites().length, 1); assert.throws(() => s.read('../etc.passwd', 'x')); assert.deepEqual(s.reports('a.example'), []); });
+
+test('Auntie cannot say "nothing to do" before anyone has looked, or give up on a lost question at once', async () => {
+  const site = { domain: 'a.example', name: 'A', what: 'tea', competitors: [], aliases: [], facts: [], questions: [{ id: 'q1', text: 'Best tea shop?' }] };
+  const web = { keep() {}, saw: () => false, seen: new Map() }, ears = { round: async () => [{ question: 'q1', engine: 'google', text: 'Best tea shop?', measured: true, named: false, competitors: [], sources: [], answer: 'Try B.' }] };
+  const problems = [], nothing = { action: 'nothing', title: 'All good', why: '-', sure: 'high', steps: ['Relax'], turned_down: [] };
+  const mind = { work: async ({ tools, finish }) => {
+    const attempt = async () => { try { return await finish.run(nothing); } catch (e) { problems.push(e.message); } };
+    const send = (who) => tools.find((t) => t.name === 'send_crew').run({ who, task: 'x' });
+    await attempt(); await send('site'); await attempt(); await send('sources'); await attempt(); return attempt();
+  } };
+  const auntie = new Auntie({ mind, web, ears }); auntie.crew.send = async () => ({ report: 'ok' });
+  const r = await auntie.morning(site, { date: '2026-12-28' });
+  assert.match(problems[0], /Send at least one specialist/); assert.match(problems[1], /q1 "Best tea shop\?"/);
+  assert.match(problems[1], /Send sources first/); assert.equal(problems.length, 3); assert.equal(r.action, 'nothing'); assert.equal(r.sure, 'medium'); assert.equal(r.steps, undefined);
+});
+
+test('cited pages: only from lost answers, and who is really on them', async () => {
+  const page = `Ten tools compared: Plausible and Fathom. ${'More words about both of them. '.repeat(20)}`;
+  const web = new Web({ fetchPage: async (url) => ({ url, status: url.includes('gone') ? 404 : 200, type: 'text/html', html: `<p>${page}</p>` }) });
+  const site = { name: 'Pip', domain: 'pip.example', competitors: ['Plausible', 'Fathom Analytics', 'Fathom'] }, r = (question, named, sources) => ({ question, measured: true, named, sources });
+  const all = await cited(web, [r('q1', false, ['https://list.example/a#x', 'https://plausible.io/b', 'https://gone.example/', 'https://pip.example/']), r('q2', true, ['https://won.example/']), r('q3', false, ['https://list.example/a'])], site);
+  assert.deepEqual(all.map((p) => p.url), ['https://list.example/a', 'https://gone.example/', 'https://plausible.io/b']);
+  assert.deepEqual(all[0], { url: 'https://list.example/a', questions: ['q1', 'q3'], owner: null, opened: true, named: false, competitors: ['Plausible', 'Fathom'] }); assert.ok(!all[1].opened); assert.equal(all[2].owner, 'Plausible');
+});
+
+test('a shortened quote counts only when every piece is on the page', () => {
+  const w = new Web({}); w.keep('https://a.example/', 'Plus plan, 12 dollars a month. Custom domains and extensive white labeling.');
+  assert.ok(w.saw('https://a.example/', 'Plus plan ... extensive white labeling')); assert.ok(!w.saw('https://a.example/', 'Plus plan ... free phone support')); assert.ok(!w.saw('https://a.example/', '...')); assert.ok(w.saw('https://www.a.example', 'Custom domains'));
+});

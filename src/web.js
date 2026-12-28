@@ -30,12 +30,15 @@ const decode = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => { try { retur
 export function textFrom(html) {
   return decode(html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<(\/?(p|div|li|h[1-6]|tr|section|article|br|ul|ol|table|header|footer|main|nav|dt|dd|button|a))\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[ \t\r\f\v]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n').trim();
 }
+/** One name for a page, however its address was written. */
+export const same = (url) => String(url).replace(/#.*$/, '').replace(/^http:/i, 'https:').replace(/^https:\/\/www\./i, 'https://').replace(/\/$/, '');
 export const domainOf = (u) => { try { return new URL(/^https?:/i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
 export const sameSite = (url, domain) => { const d = domainOf(url); return d === domain || d.endsWith(`.${domain}`); };
 
 export class Web {
   constructor({ tavily, budget, fetchPage = get }) { Object.assign(this, { tavily, budget, fetchPage, seen: new Map() }); }
-  keep(url, text) { const k = url.replace(/#.*$/, ''); this.seen.set(k, `${this.seen.get(k) ?? ''}\n${text}`); }
+  keep(url, text) { const k = same(url); this.seen.set(k, `${this.seen.get(k) ?? ''}\n${text}`); }
+  text(url) { return this.seen.get(same(url)) ?? ''; }
   async search({ query, site }) {
     if (!this.tavily) throw new Error('Web search is not connected.');
     this.budget.spend('search');
@@ -55,9 +58,9 @@ export class Web {
     for (const [url, text] of this.seen) if (/^https?:/.test(url)) for (const line of text.split('\n')) { const l = line.toLowerCase(), hits = keys.filter((k) => l.includes(k)).length; if (keys.length && hits / keys.length >= 0.5) out.push({ url, text: line.trim().slice(0, 400), hits }); }
     return out.sort((a, b) => b.hits - a.hits).slice(0, 8).map(({ url, text }) => ({ url, text }));
   }
-  /** True when this quote really is on a page that was opened this morning. */
+  /** True when this quote really is on a page that was opened this morning. With "..." in it, every piece must be there. */
   saw(url, quote) {
-    const flat = (s) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), q = flat(quote ?? '');
-    const page = this.seen.get(String(url).replace(/#.*$/, '')); return q.length >= 6 && !!page && flat(page).includes(q);
+const flat = (s) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), parts = String(quote ?? '').split(/\s*(?:\.{3}|…)\s*/).map(flat).filter(Boolean);
+    const page = this.seen.get(same(url)), text = page && flat(page); return !!text && parts.length > 0 && parts.every((q) => (q.length >= 6 || parts.length > 1) && text.includes(q)) && parts.join('').length >= 6;
   }
 }
