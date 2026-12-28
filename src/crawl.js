@@ -21,7 +21,7 @@ export function tidy(raw, base) {
 export function readPage(html, url) {
   const clean = html.replace(/<!--[\s\S]*?-->/g, ' '), frame = [];
   const body = (/<body\b[^>]*>([\s\S]*)/i.exec(clean)?.[1] ?? clean).replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, (x) => { frame.push(x); return '\n'; });
-  const linksIn = (part, where) => [...part.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map((m) => ({ href: attr(m[1], 'href'), text: (flat(m[2]) || attr(m[1], 'aria-label') || attr(/<img\b[^>]*>/i.exec(m[2])?.[0] ?? '', 'alt') || '').slice(0, 120), nofollow: /nofollow/i.test(attr(m[1], 'rel') ?? ''), where })).filter((l) => l.href && !/^(#|mailto:|tel:|javascript:|data:)/i.test(l.href)).map(({ href, ...l }) => ({ to: tidy(href, url), ...l })).filter((l) => l.to);
+  const linksIn = (part, where) => [...part.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map((m) => ({ href: attr(m[1], 'href'), text: (flat(m[2]) || attr(m[1], 'aria-label') || attr(/<img\b[^>]*>/i.exec(m[2])?.[0] ?? '', 'alt') || '').slice(0, 120), nofollow: /nofollow/i.test(attr(m[1], 'rel') ?? ''), where })).filter((l) => l.href && !/^(#|mailto:|tel:|javascript:|data:)|\/cdn-cgi\//i.test(l.href)).map(({ href, ...l }) => ({ to: tidy(href, url), ...l })).filter((l) => l.to);
   const markup = [], broken = [];
   for (const m of clean.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) try { const v = JSON.parse(m[1]); for (const x of [v].flat()) markup.push(...(x?.['@graph'] ?? [x])); } catch (e) { broken.push(e.message.slice(0, 120)); }
   const images = [...clean.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]), text = textFrom(body), canonical = [...clean.matchAll(/<link\b[^>]*>/gi)].find((m) => /^canonical$/i.test(attr(m[0], 'rel') ?? ''))?.[0];

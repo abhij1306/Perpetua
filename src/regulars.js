@@ -17,7 +17,7 @@ export class Regulars {
   async visit(token, run) {
     const rec = this.open(token) ?? { since: run.started.slice(0, 10), sites: {} }, d = run.domain, f = run.file, old = rec.sites[d] ?? { visits: [], advice: [], talk: [] }, r = f.answers.latest?.readings ?? [];
     if (!rec.sites[d] && Object.keys(rec.sites).length >= 10) throw new Error('I keep ten websites for one visitor. Forget one first.');
-    const v = { run: run.id, on: run.started.slice(0, 10), heard: r.map((x) => ({ engine: x.engine, named: x.named, names: x.competitors.slice(0, 8), measured: x.engine !== 'gemini memory' })), problems: f.health.issues.map((i) => ({ rule: i.rule, title: i.title, pages: i.all ?? i.pages.length })), pages: f.health.now.pages };
+    const v = { run: run.id, on: run.started.slice(0, 10), heard: r.map((x) => ({ engine: x.engine, named: x.named, names: x.competitors.slice(0, 8), measured: !/memory$/.test(x.engine) })), problems: f.health.issues.map((i) => ({ rule: i.rule, title: i.title, pages: i.all ?? i.pages.length })), pages: f.health.now.pages };
     rec.sites[d] = { ...old, name: f.site.name, ...(run.card ? { card: run.card } : {}), question: r[0]?.text ?? old.question, visits: last([...old.visits.filter((x) => x.run !== run.id), v], 12), advice: last([...old.advice, ...(run.wrote ?? []).filter((w) => !old.advice.some((x) => x.words === w.words)).map((w) => ({ on: v.on, page: w.page, words: cut(w.words, 2500) }))], 20), talk: last([...old.talk.filter((t) => t.run !== run.id), ...(run.talk ?? []).map((t) => ({ run: run.id, on: v.on, ...(t.mine ? { mine: true } : {}), text: cut(t.text, 900) }))], 24) };
     this.put(token, rec); await this.learn(token, d, run).catch(() => {}); return rec;
   }

@@ -71,3 +71,4 @@ test('a visitor who asks to be remembered is, under a key only they hold, and on
   const c = w.start('oak.example', 'else'); await w.done; assert.doesNotMatch(c.reply, /Since you were here/); assert.equal(c.known, undefined);
   assert.deepEqual(await w.regulars.forget(token), { all: true }); assert.equal(w.regulars.open(token), null); assert.equal(kept.length, 0); assert.throws(() => w.regulars.open('short'), /not one of mine/);
 });
+test("a mail address the site's own host hides from robots is not a broken link", async () => { const { readPage } = await import("../src/crawl.js"), p = readPage('<html><body><a href="/cdn-cgi/l/email-protection">mail</a><a href="/desks">Desks</a></body></html>', 'https://oak.example/'); assert.deepEqual(p.links.map((l) => l.to), ['https://oak.example/desks']); });
