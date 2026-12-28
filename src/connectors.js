@@ -14,5 +14,6 @@ export async function call(url, { body, method = body ? 'POST' : 'GET', headers 
   if (res.ok) return res.json();
   const text = (await res.text()).slice(0, 600);
   if ([502, 503].includes(res.status) && !again) { await new Promise((r) => setTimeout(r, 2500)); return call(url, { body, method, headers, ms }, true); }
-  throw Object.assign(new Error(`${new URL(url).pathname.split('/')[3] ?? 'Service'} answered ${res.status}: ${text}`), { status: res.status });
+  let why = text; try { const j = JSON.parse(text); why = j.error?.message ?? j.message ?? text; } catch { why = /"message":\s*"([^"]{4,300})/.exec(text)?.[1] ?? text; }
+  throw Object.assign(new Error(`${new URL(url).pathname.split('/')[3] ?? 'Service'} answered ${res.status}: ${why}`), { status: res.status });
 }

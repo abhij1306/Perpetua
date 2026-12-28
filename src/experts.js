@@ -136,7 +136,7 @@ const this_ = (p) => `${p.title} ${p.description} ${p.headings.map((h) => h.text
 const walk = (v, see) => { if (Array.isArray(v)) return v.forEach((x) => walk(x, see)); if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) x && typeof x === 'object' ? (Array.isArray(x) && x.every((y) => typeof y !== 'object') ? x.forEach((y) => see(k, y)) : walk(x, see)) : see(k, x); };
 
 export class Crew {
-  constructor({ mind, file, note, work = () => [] }) { Object.assign(this, { mind, file, note, work, findings: [], reports: [] }); }
+  constructor({ mind, file, note, work = () => [] }) { Object.assign(this, { mind, file, note, work, findings: [], reports: [], lost: [] }); }
   next() { return `f${(this.n = 1 + Math.max(this.n ?? 0, ...this.findings.map((x) => +x.id.slice(1))))}`; }
   /** What is already on the desk and what the others brought today, so nobody does the same job twice and later errands start from earlier ones. */
   shared() {
@@ -159,7 +159,7 @@ export class Crew {
       finish: { name: 'report', description: 'Hands your finished work to Perpetua.', parameters: O({ answer: S('Your answer to her, under 160 words, with the numbers you saw'), evidence, findings: A(finding, 'Work worth ordering. May be empty'), could_not_check: S('What you could not find out, or "nothing"'), ...job.hand }), run: async (r) => {
         const proof = needProof(f.web, r.evidence, job.least); kept.length = 0; const aims = new Set((f.map?.rows ?? []).map((m) => plain(m.search)));
         for (const x of r.findings.slice(0, 2)) { const { good } = proven(f.web, x.evidence); if (!good.length && !['site', 'links', 'pages', 'schema', 'keywords'].includes(who)) needProof(f.web, x.evidence, 1); try { kept.push({ who, title: x.title, why: x.why, where: x.where, steps: x.steps, effort: x.effort, impact: x.impact, questions: x.questions.filter((q) => f.site.questions.some((y) => y.id === q)), evidence: good, writes: !!job.writes, ...(aims.has(plain(x.search)) ? { search: x.search } : {}), ...(await job.settle(f, x)) }); } catch (e) { throw new Error(`"${x.title}": ${e.message}`); } }
-        return { answer: r.answer, evidence: proof, could_not_check: r.could_not_check, ...(job.file ? await job.file(f, r) : {}) }; } } }); } catch (e) { tell(who, e.message.slice(0, 300), 'gave_up'); throw e.code === 'stopped' ? e : new Error(`${FAMILY[who].name} came back without a report: ${e.message}`); }
+        return { answer: r.answer, evidence: proof, could_not_check: r.could_not_check, ...(job.file ? await job.file(f, r) : {}) }; } } }); } catch (e) { this.lost.push(who); tell(who, e.message.slice(0, 300), 'gave_up'); throw e.code === 'stopped' ? e : new Error(`${FAMILY[who].name} came back without a report: ${e.message}`); }
     const dropped = []; for (const x of [...kept]) {
       const old = twin(x, this.work().filter((w) => ['proposed', 'approved', 'refused'].includes(w.status))), same = old ? null : twin(x, this.findings);
       if (!old && !same) continue; if (same && x.letters?.length && !same.letters?.length) { this.findings.splice(this.findings.indexOf(same), 1); dropped.push(`${same.id} is replaced by "${x.title}", which has the letter written.`); continue; }

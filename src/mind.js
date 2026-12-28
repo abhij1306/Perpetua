@@ -7,6 +7,10 @@ const STRONG = list(process.env.LEAD_MODELS, 'gemini-3.5-flash,gemini-3-flash-pr
 export const GEMINI = { lead: STRONG, expert: LIGHT, clerk: LIGHT };
 const EFFORT = { lead: 'medium', expert: 'medium', clerk: 'low' }, ROOM = { lead: 12_000, expert: 9000, clerk: 6000 }, WORTH = { lead: 0.6, expert: 0.3, clerk: 0.08 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Gemini takes only words in an enum, so a list of numbers becomes a range. */
+export const plainer = (s) => (Array.isArray(s) ? s.map(plainer) : s && typeof s === 'object' ? (s.type === 'integer' && s.enum ? (({ enum: e, ...x }) => ({ ...x, minimum: Math.min(...e), maximum: Math.max(...e) }))(s) : Object.fromEntries(Object.entries(s).map(([k, v]) => [k, plainer(v)]))) : s);
+/** Some models write a line break as two characters. A text made only of those is put right before anyone reads it. */
+export const unbroken = (v) => (Array.isArray(v) ? v.map(unbroken) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unbroken(x)])) : typeof v === 'string' && /\\n/.test(v) && !v.includes('\n') && !/^\s*[{[<]/.test(v) ? v.replace(/\\n/g, '\n') : v);
 export class Stopped extends Error { constructor() { super('Stopped by the owner.'); this.code = 'stopped'; } }
 
 /** What is wrong with a tool's input, in words the model can act on. */
@@ -75,7 +79,7 @@ export class Mind {
         answer: (turn, back, more) => { const by = new Map(back.map((b) => [b.id, b])); messages.push({ role: 'user', content: [...turn.all.map((t) => { const b = by.get(t.id); return { type: 'tool_result', tool_use_id: t.id, content: b ? (typeof b.result === 'string' ? b.result : JSON.stringify(b.result)) : 'Cut off before it ran. Send it again, shorter.', ...(b?.bad || !b ? { is_error: true } : {}) }; }), ...(more ? [{ type: 'text', text: more }] : [])] }); },
       };
     }
-    const contents = [{ role: 'user', parts: [{ text: task }] }], defs = tools.map(({ name, description, parameters }) => ({ name, description, ...(Object.keys(parameters.properties ?? {}).length ? { parameters } : {}) }));
+    const contents = [{ role: 'user', parts: [{ text: task }] }], defs = tools.map(({ name, description, parameters }) => ({ name, description, ...(Object.keys(parameters.properties ?? {}).length ? { parameters: plainer(parameters) } : {}) }));
     return {
       next: async () => { const { content } = await this.askGemini(rank, { systemInstruction: { parts: [{ text: role }] }, contents, tools: [{ functionDeclarations: defs }], toolConfig: { functionCallingConfig: { mode: 'ANY' } } }); contents.push(content); return { calls: content.parts.filter((p) => p.functionCall).map((p) => ({ id: p.functionCall.id, name: p.functionCall.name, args: p.functionCall.args ?? {} })), text: '' }; },
       answer: (turn, back, more) => contents.push({ role: 'user', parts: [...back.map((b) => ({ functionResponse: { name: b.name, ...(b.id ? { id: b.id } : {}), response: { result: b.result } } })), ...(more ? [{ text: more }] : [])] }),
@@ -94,6 +98,7 @@ export class Mind {
     for (let n = 0; n < steps; n++) {
       at.step = n; const turn = await talk.next(), left = steps - n - 1; let done;
       const back = await Promise.all(turn.calls.map(async (c) => {
+        c.args = unbroken(c.args);
         const tool = all.find((t) => t.name === c.name);
         try {
           if (this.stopped()) throw new Stopped(); if (!tool) throw new Error(`There is no tool called ${c.name}.`); if (left < 2 && tool !== finish && n > steps - 3) throw new Error(`No time left for that. Call ${finish.name} now with what you have.`);

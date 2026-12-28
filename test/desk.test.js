@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { mkdtempSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { crawl } from '../src/crawl.js'; import { inspect } from '../src/health.js'; import { linkReport, checkLink } from '../src/links.js'; import { Purse } from '../src/money.js'; import { change, pick, cron, rivalsOf } from '../src/settings.js'; import { found, marks } from '../src/work.js'; import { Desk } from '../src/desk.js'; import { handler } from '../server.js'; import { Budget } from '../src/budget.js';
+import { crawl } from '../src/crawl.js'; import { inspect } from '../src/health.js'; import { linkReport, checkLink } from '../src/links.js'; import { Purse } from '../src/money.js'; import { change, pick, cron, rivalsOf } from '../src/settings.js'; import { found, marks, reworded, swapBack } from '../src/work.js'; import { plainer, unbroken } from '../src/mind.js'; import { Desk } from '../src/desk.js'; import { handler } from '../server.js'; import { Budget } from '../src/budget.js';
 const dir = () => mkdtempSync(join(tmpdir(), 'perpetua-')), WORDS = 'We build oak desks by hand and ship them flat to small homes across the country every single week of the year. '.repeat(4);
 const page = (title, body) => `<html lang="en"><head><title>${title}</title><meta name="description" content="All about ${title}, in plain words, for people who are choosing one."></head><body><h1>${title}</h1><p>${WORDS}</p>${body}</body></html>`;
 const PAGES = { 'https://oak.example/': page('Oak desks for small homes', '<nav><a href="/care">Care</a><a href="/desks">Desks</a><a href="https://docs.oak.example/start">Docs</a></nav><p>Read how to care for solid wood before you buy anything.</p>'), 'https://oak.example/care': page('How to care for solid wood', '<a href="/">Home</a>'), 'https://oak.example/desks': page('Desks we make this year', '<a href="/">Home</a><a href="/hidden/x">x</a>'), 'https://docs.oak.example/start': page('Getting started with a desk', ''), 'https://oak.example/robots.txt': 'User-agent: *\nDisallow: /hidden\nDisallow: /start\n' };
@@ -15,6 +15,10 @@ test('a proposed link must have its exact sentence on the page, and is seen once
   assert.equal(checkLink(c, l), null); assert.match(checkLink(c, { ...l, sentence: 'Care for solid wood is what we do best here.' }), /./); assert.ok(linkReport(c).menu_only.some((p) => p.url.endsWith('/care')));
   const item = { check: { kind: 'links', links: [l] } }; assert.deepEqual([found(item, c).done, found(item, c).total], [0, 1]);
   const home = PAGES['https://oak.example/']; PAGES['https://oak.example/'] = home.replace('care for solid wood', '<a href="/care">care for solid wood</a>'); assert.equal(found(item, await walk('oak.example', { max: 20 })).done, 1); PAGES['https://oak.example/'] = home;
+});
+test('what a model is sent and what it sends back is put in the form the other side reads', () => {
+  assert.deepEqual(plainer({ type: 'object', properties: { n: { type: 'integer', enum: [1, 2, 5], description: 'x' }, w: { type: 'string', enum: ['a'] } } }), { type: 'object', properties: { n: { type: 'integer', description: 'x', minimum: 1, maximum: 5 }, w: { type: 'string', enum: ['a'] } } });
+  assert.deepEqual(unbroken({ a: ['One\\n\\nTwo'], b: 'has\nboth \\n', c: '{"x":"1\\n"}' }), { a: ['One\n\nTwo'], b: 'has\nboth \\n', c: '{"x":"1\\n"}' });
 });
 test('old words on a page never count as the new ones', () => { assert.deepEqual(marks('The old line is still on this page today.\nA brand new line that nobody has published yet.', 'x The old line is still on this page today. y'), ['A brand new line that nobody has published yet.']); });
 test('the purse sets money aside before a call, and never passes a cap', () => {
@@ -48,6 +52,13 @@ test('what an answer rests on is looked up by code, and made-up words are sent b
   let n = 0; const real = { claim: 'The care page is offered on the front page', url: 'https://oak.example/', quote: 'how to care for solid wood' }, fake = { ...real, quote: 'we are the best desk maker alive' };
   const d = desk(async (b) => [['search_own_site', { words: 'solid wood care' }], ['answer', { text: 'The front page.', next: [], proof: [fake, real] }], ['answer', { text: 'The front page.', next: [], proof: [fake, real] }]][n++]); d.ask('oak.example', 'Which page?'); const r = await d.finished;
   assert.equal(n, 3); assert.deepEqual(r.proof, [real]); assert.ok(r.events.some((e) => e.type === 'reply' && e.proof.length === 1));
+});
+test('a rewrite never loses the version before, and either one can be shown again', async () => {
+  const d = desk(script()); d.ask('oak.example', 'Fix my links'); await d.finished; const [w] = d.work('oak.example'), next = { title: 'Another way', draft: 'New words' }; d.put('oak.example', reworded(w, next, 'Shorter')); assert.equal(d.item('oak.example', w.id).title, 'Another way'); assert.equal(d.folder ? d.folder(false, 'oak.example')?.work?.[0]?.earlier : undefined, undefined);
+  d.act('oak.example', w.id, 'back'); let now = d.item('oak.example', w.id); assert.equal(now.title, w.title); assert.equal(now.draft, w.draft); assert.deepEqual(now.steps, w.steps); d.act('oak.example', w.id, 'back'); now = d.item('oak.example', w.id); assert.equal(now.title, 'Another way'); assert.throws(() => swapBack({ id: 'o9' }), /no earlier/);
+});
+test('a specialist who fails is not passed over in silence', async () => {
+  let n = 0; const d = desk(async (b) => { if (!has(b, 'send')) throw Object.assign(new Error('it broke'), { status: 400 }); return [['send', { who: 'links', errand: 'Look' }], ['answer', { text: 'All fine.', next: [] }], ['answer', { text: 'The links were not checked.', next: [] }]][n++]; }); d.ask('oak.example', 'Links?'); const r = await d.finished; assert.equal(r.reply, 'The links were not checked.', r.problem); assert.equal(n, 3);
 });
 test('stopping keeps what is done, and a word sent during a run reaches her', async () => {
   let go; const gate = new Promise((r) => (go = r)), inner = script(); let heard = false, n = 0; const d = desk(async (b) => { if (n++ === 0) await gate; heard ||= /Skip the blog/.test(last(b)); return inner(b); });

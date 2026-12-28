@@ -2,6 +2,11 @@
 import { inspect } from './health.js'; import { linkMap } from './links.js'; import { readable } from './crawl.js'; import { names } from './listen.js';
 export const STATES = { proposed: 'Waiting for you', approved: 'Approved, not live yet', live: 'Live', refused: 'Refused' };
 export const NEXT = { approve: ['proposed'], refuse: ['proposed', 'approved'], change: ['proposed', 'approved'], live: ['approved', 'proposed'], reopen: ['refused', 'live', 'approved'] };
+const WORDS = ['title', 'why', 'reason', 'where', 'steps', 'draft', 'text', 'swaps', 'replaces', 'links', 'before', 'places', 'check', 'claims', 'objections', 'letters'], only = (w) => Object.fromEntries(WORDS.filter((k) => w[k] !== undefined).map((k) => [k, w[k]])), without = (w) => Object.fromEntries(Object.entries(w).filter(([k]) => !WORDS.includes(k)));
+/** A new version keeps the one before it, so no rewrite is ever a loss. */
+export const reworded = (w, next, words) => ({ ...w, ...next, claims: undefined, objections: undefined, seen: undefined, changed: words, earlier: only(w) });
+/** The version before, and the newer one kept in its place. */
+export const swapBack = (w) => { if (!w.earlier) throw new Error('There is no earlier version.'); return { ...without(w), ...w.earlier, seen: undefined, earlier: only(w) }; };
 export const TO = { approve: 'approved', refuse: 'refused', live: 'live', reopen: 'proposed' };
 const flat = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Looks for one order on the site. Returns { done, total, note }, or null when looking cannot tell. */
