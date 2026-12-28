@@ -19,21 +19,25 @@ export function handler(desk, owner, walkins) {
       const { pathname: path, searchParams: q } = new URL(req.url, 'http://x');
       if (req.method === 'GET') {
         if (path === '/health') return send(200, { ok: true });
-        if (path === '/api/view') return send(200, { ...desk.view(owner), walkins: walkins ? walkins.state() : false, learned: (walkins ?? desk).method.shown() }); if (path === '/api/words') return send(200, words);
+        if (path === '/api/view') return send(200, { ...desk.view(owner), walkins: walkins ? { ...walkins.state(), door: !!walkins.door.set() } : false, learned: (walkins ?? desk).method.shown() }); if (path === '/api/words') return send(200, words);
         if (path === '/api/rounds' && owner) return send(200, { rounds: !!desk.rounds, result: desk.result });
         if (path === '/api/walkin' && walkins) return send(200, walkins.watch(q.get('id'), +q.get('since') || 0));
         if (path === '/api/open') return send(200, desk.open(owner, q.get('domain'))); if (path === '/api/run') return send(200, desk.watch(owner, q.get('domain'), q.get('id'), +q.get('since') || 0));
+        if (walkins && ['/signin', '/callback'].includes(path)) { let to = '/', cookies = []; try { const r = path === '/signin' ? walkins.door.leave() : await walkins.door.arrive(q, req.headers.cookie); to = r.to ?? '/'; cookies = r.cookies; } catch (e) { console.error(`Sign-in: ${e.message}`); to = '/?sign=no'; } res.writeHead(302, { location: to, 'set-cookie': cookies, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); return res.end(); }
         const f = path === '/' ? 'index.html' : path.slice(1); if (FILES.has(f)) { const file = await packed(f); return send(200, file.raw, TYPES[f.split('.').pop()], file); } return send(404, { error: 'Nothing here.' });
       }
-      const act = path.startsWith('/api/') && Object.hasOwn(acts, path.slice(5)) && acts[path.slice(5)]; const visit = req.method === 'POST' && ['/api/walkin', '/api/walkask', '/api/remember', '/api/regular', '/api/used', '/api/forget'].includes(path) && walkins; if (!visit && (req.method !== 'POST' || !owner || !act)) return send(404, { error: 'Nothing here.' });
+      const act = path.startsWith('/api/') && Object.hasOwn(acts, path.slice(5)) && acts[path.slice(5)]; const visit = req.method === 'POST' && ['/api/walkin', '/api/walkask', '/api/remember', '/api/regular', '/api/used', '/api/forget', '/api/bring', '/api/signout'].includes(path) && walkins; if (!visit && (req.method !== 'POST' || !owner || !act)) return send(404, { error: 'Nothing here.' });
       if (!/^application\/json/.test(req.headers['content-type'] ?? '') || !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'])) return send(403, { error: 'Only from this page.' });
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 40_000) return send(413, { error: 'Too long.' }); }
+      const me = visit ? walkins.door.who(req.headers.cookie) : null, mine = (t) => me?.token ?? t; // an account's key stays on the server side; without one the browser sends its own
       if (visit && path === '/api/walkask') { const b = JSON.parse(raw || '{}'); return send(200, { ok: true, ...await walkins.talk(b.id, b.text) }); }
-      if (visit && path === '/api/remember') { const b = JSON.parse(raw || '{}'); return send(200, await walkins.remember(b.id, b.token)); }
-      if (visit && path === '/api/regular') return send(200, { kept: walkins.regulars.open(JSON.parse(raw || '{}').token) });
-      if (visit && path === '/api/used') { const b = JSON.parse(raw || '{}'); return send(200, { kept: walkins.regulars.used(b.token, b.domain, b.n, b.yes) }); }
-      if (visit && path === '/api/forget') return send(200, { ok: true, ...await walkins.regulars.forget(JSON.parse(raw || '{}').token) });
-      if (visit) { const b = JSON.parse(raw || '{}'); return send(200, { ok: true, run: walkins.start(b.address, String(req.headers['fly-client-ip'] ?? String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').at(-1)).trim(), { ask: b.ask, token: b.token }).id }); }
+      if (visit && path === '/api/remember') { const b = JSON.parse(raw || '{}'); return send(200, await walkins.remember(b.id, mine(b.token))); }
+      if (visit && path === '/api/regular') { const t = mine(JSON.parse(raw || '{}').token); return send(200, { kept: t ? walkins.regulars.open(t) : null, me: me?.email }); }
+      if (visit && path === '/api/bring') { if (!me) throw new Error('You are not signed in.'); const { token } = JSON.parse(raw || '{}'), kept = await walkins.regulars.move(token, me.token); walkins.rekey(token, me.token); return send(200, { kept, me: me.email }); }
+      if (visit && path === '/api/signout') { res.setHeader('set-cookie', (await walkins.door.out(req.headers.cookie)).cookies); return send(200, { ok: true }); }
+      if (visit && path === '/api/used') { const b = JSON.parse(raw || '{}'); return send(200, { kept: walkins.regulars.used(mine(b.token), b.domain, b.n, b.yes) }); }
+      if (visit && path === '/api/forget') { const t = mine(JSON.parse(raw || '{}').token); if (me) { walkins.door.close(me.user); res.setHeader('set-cookie', (await walkins.door.out()).cookies); } walkins.rekey(t); return send(200, { ok: true, ...await walkins.regulars.forget(t) }); }
+      if (visit) { const b = JSON.parse(raw || '{}'); return send(200, { ok: true, run: walkins.start(b.address, String(req.headers['fly-client-ip'] ?? String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',').at(-1)).trim(), { ask: b.ask, token: mine(b.token) }).id }); }
       const run = await act(JSON.parse(raw || '{}')); send(200, { ok: true, ...(run && typeof run === 'object' ? run : { run }) });
     } catch (e) { send(400, { error: e.message }); }
   };

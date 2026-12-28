@@ -4,7 +4,7 @@ export async function discover() {
   const res = await fetch(`${GATEWAY}/list`, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`The Sprites gateway answered ${res.status}`);
   const map = {};
-  for (const c of (await res.json()).connections ?? []) if (c.gateway_base_url) map[c.provider === 'custom_api' || /dataforseo/i.test(JSON.stringify(c)) ? (/dataforseo/i.test(JSON.stringify(c)) ? 'dataforseo' : `custom:${c.id}`) : c.provider] ??= c.gateway_base_url.replace(/\/$/, '');
+  for (const c of (await res.json()).connections ?? []) if (c.gateway_base_url) map[c.provider === 'custom_api' || /dataforseo/i.test(JSON.stringify(c)) ? (/dataforseo/i.test(JSON.stringify(c)) ? 'dataforseo' : /workos/i.test(JSON.stringify(c)) ? 'workos' : `custom:${c.id}`) : c.provider] ??= c.gateway_base_url.replace(/\/$/, '');
   return map;
 }
 

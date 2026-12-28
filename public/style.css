@@ -99,3 +99,4 @@ table{border-collapse:collapse;width:100%;line-height:1.45}th,td{border-bottom:1
 @media (min-width:901px){[data-open=no][data-side=sample] #thread{justify-content:safe center;padding-bottom:9vh}[data-open=no][data-side=sample] #thread h1{font-size:clamp(38px,3.7vw,64px);line-height:1.08}[data-side=sample] #side .leaf{display:flex;flex-direction:column;justify-content:safe center}.specimen{padding-top:0}[data-side=sample] .top .dots,[data-side=sample] .specimen .dots{gap:13px}}
 #thread .back details{margin:0}
 @media (max-width:900px){#slip .jobs{flex-wrap:wrap;overflow:visible;gap:6px}#slip .jobs button{padding:5px 8px;font-size:14.5px}#slip .jobs button:first-child:nth-last-child(5),#slip .jobs button:last-child{order:1}}.whole{white-space:nowrap}
+.me{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}.me>span{overflow-wrap:anywhere}.back>.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
