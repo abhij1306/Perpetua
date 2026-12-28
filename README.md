@@ -41,7 +41,7 @@ It opens into a workspace, not a report. In the middle is the wire: what each in
 
 ## What it costs
 
-Claude does the judging, and a full review costs about $2. Before each call the most it could cost is set aside, so two caps can't be passed: a daily one in the settings ($4 to start) and a total (`CLAUDE_TOTAL_USD`, $40). When Claude's money runs out, or if you choose so, free Gemini takes over with weaker judgement. Visitors can't start anything or spend anything.
+Claude does the judging, and a full review costs about $2. Before each call the most it could cost is set aside, so two caps can't be passed: a daily one in the settings ($4 to start) and a total (`CLAUDE_TOTAL_USD`, $50). When Claude's money runs out, or if you choose so, free Gemini takes over with weaker judgement. Visitors can't start anything or spend anything.
 
 ## Limits
 
