@@ -23,7 +23,11 @@ export class Demand {
     if (!this.dataforseo) throw new Error('Keyword research needs DataForSEO, and it is not connected.'); const settle = this.kitty.hold(most), where = { location_name: new Intl.DisplayNames(['en'], { type: 'region' }).of(this.country.toUpperCase()), language_code: this.language };
     const r = await this.send(`${this.dataforseo}/v3/${path}`, { body: [{ ...body, ...where }], ms: 90_000 }); settle(r.cost); const t = r.tasks?.[0]; if (t?.status_code !== 20000) throw new Error(`DataForSEO: ${t?.status_message ?? r.status_message ?? 'no answer'}`); return t.result?.[0];
   }
-  ideas(seeds, most = 60) { const list = [...new Set(seeds.map(plain))].filter(Boolean).slice(0, 10); return this.once(`ideas:${list.join('|')}`, async () => ({ figures: (await this.labs('keyword_ideas', { keywords: list, limit: most, order_by: ['keyword_info.search_volume,desc'] }, most)).map(figure) })); }
+  /** Real searches that contain a seed, most searched first. DataForSEO's looser "ideas" were tried and are mostly noise. */
+  async ideas(seeds, most = 40) {
+    const list = [...new Set(seeds.map(plain))].filter(Boolean), got = await Promise.allSettled(list.map((s) => this.once(`around:${s}:${most}`, async () => ({ figures: (await this.labs('keyword_suggestions', { keyword: s, limit: most, include_seed_keyword: true, order_by: ['keyword_info.search_volume,desc'] }, most)).map(figure) })))), good = got.filter((g) => g.status === 'fulfilled');
+    if (!good.length) throw got[0]?.reason ?? new Error('Give at least one seed.'); const all = new Map(); for (const g of good) for (const x of g.value.figures) all.set(plain(x.search), x); return { figures: [...all.values()].sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)) };
+  }
   /** What this website is already found for, with its place on Google. */
   ranked() { return this.once('ranked', async () => ({ figures: (await this.labs('ranked_keywords', { target: this.domain, limit: 60, order_by: ['keyword_data.keyword_info.search_volume,desc'] }, 60)).map((i) => ({ ...figure(i.keyword_data), rank: i.ranked_serp_element?.serp_item?.rank_group ?? null, url: i.ranked_serp_element?.serp_item?.url ?? null })) })); }
   /** The first page of Google today for one search: who is on it, and where this website stands. */
