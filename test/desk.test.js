@@ -61,3 +61,6 @@ test('when the Claude account is shut she says so, and free Gemini stands in', a
   d.send = async (url, o) => { if (!url.startsWith('http://gemini')) { asked++; return claude(url, o); } const f = o.body.tools[0].functionDeclarations, b = { tools: f, messages: [{}] }, [name, args] = await inner(b); return { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name, args } }] } }] }; };
   d.ask('oak.example', 'Fix my links'); const r = await d.finished; assert.equal(r.problem, undefined); assert.equal(r.reply, 'One order.'); assert.equal(asked, 1); assert.ok(r.events.some((e) => /opens again on 2027-01-01/.test(e.text))); assert.match(d.view(true).closed, /spending limit/); assert.equal(d.purse.read().total, 0);
 });
+test('a run her own alarm started is marked, and one the owner started is not', async () => {
+  const d = desk(script()); await d.everyone('clock'); assert.ok(d.store.runs('oak.example').find((r) => r.kind === 'review').woken); d.ask('oak.example', 'Fix my links'); await d.finished; assert.equal(d.store.runs('oak.example').find((r) => r.kind === 'ask').woken, undefined);
+});

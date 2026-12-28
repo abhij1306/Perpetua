@@ -21,9 +21,9 @@ export class Desk {
   // ---- runs
   run(domain, kind, title, work, message) {
     if (this.current) throw new Error(`Perpetua is out on another job: ${this.current.title}. Stop it, or wait.`);
-    const now = new Date(), id = `${now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}-${kind}`, r = (this.current = { id, domain, kind, title: title.slice(0, 140), message, started: now.toISOString(), events: [] }), spent = this.purse.read().total; let saved = 0;
+    const now = new Date(), id = `${now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}-${kind}`, r = (this.current = { id, domain, kind, title: title.slice(0, 140), message, ...(this.woken && !message && { woken: true }), started: now.toISOString(), events: [] }), spent = this.purse.read().total; let saved = 0;
     const save = () => { saved = Date.now(); this.store.file(domain, r); }, note = (who, text, type = 'step', more) => { r.events.push({ n: r.events.length, at: new Date().toISOString(), who, type, text: String(text).slice(0, 2500), ...(more ?? {}) }); if (Date.now() - saved > 1500) save(); };
-    this.stopping = false; this.words = []; save(); awake('--for', '30m'); if (message) note('owner', message, 'owner');
+    this.stopping = false; this.words = []; save(); awake('--for', '30m'); if (message) note('owner', message, 'owner'); if (r.woken) note('perpetua', 'Her own alarm woke the machine. Nobody asked.', 'step');
     r.done = undefined; const done = (async () => { const team = await this.team(domain, note, r); try { const reply = await work(team, note); if (reply?.text) { r.reply = reply.text; r.next = (reply.next ?? []).slice(0, 3); r.orders = (reply.orders ?? []).map((o) => o.id); note('perpetua', reply.text, 'reply', { next: r.next, orders: r.orders }); } } finally { r.minds = team.mind.used; if (!team.mind.closed && Object.keys(r.minds).some((m) => m.startsWith('claude')) && this.store.closed()) this.store.closed(null); } })()
       .catch((e) => { r.problem = e.code === 'stopped' ? 'Stopped by you.' : e.message.slice(0, 400); r.later = OUT.includes(e.code); note('perpetua', r.problem, 'problem'); if (!e.code) console.error(e); })
       .finally(() => { r.ended = new Date().toISOString(); r.usd = +(this.purse.read().total - spent).toFixed(3); this.current = null; save(); awake('--release'); });
@@ -98,7 +98,8 @@ export class Desk {
   mark(domain, { public: open, watching }) { const s = this.store.site(domain); if (typeof open === 'boolean') s.public = open; if (typeof watching === 'boolean') s.watching = watching; return this.store.write(domain, 'site.json', s); }
 
   /** The daily round: first the websites still waiting for their file, then a review of each one she watches. */
-  everyone() { return (this.rounds ??= this.goRound().then((x) => (this.result = x)).finally(() => { this.rounds = null; })); }
+  /** The morning round. by is 'clock' when the Sprite's own alarm woke her and nobody asked. */
+  everyone(by) { if (!this.rounds) this.woken = by === 'clock'; return (this.rounds ??= this.goRound().then((x) => (this.result = x)).finally(() => { this.rounds = null; this.woken = false; })); }
   async goRound() {
     const out = [], go = async (domain, start) => { start(); const r = await this.finished; out.push(`${domain}: ${r.problem ?? 'done'}`); }; if (this.current) await this.finished;
     for (const w of this.store.waiting()) if (this.store.read(w.domain, 'site.json')) this.store.waiting(this.store.waiting().filter((x) => x.domain !== w.domain)); else await go(w.domain, () => this.meet(w.domain, w.hint));

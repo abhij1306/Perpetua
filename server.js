@@ -7,7 +7,7 @@ export function handler(desk, owner, walkins) {
   const acts = {
     meet: (b) => desk.meet(b.address ?? '', b.hint).id, ask: (b) => desk.ask(b.domain, b.text).id, review: (b) => desk.review(b.domain).id, check: (b) => desk.check(b.domain).id, stop: () => desk.stop(),
     act: (b) => { const r = desk.act(b.domain, b.id, b.what, b.words); return b.what === 'change' ? r.id : undefined; }, letter: (b) => { desk.letter(b.domain, b.id, b.status); }, settings: async (b) => { if (b.house) await desk.changeHouse(b.house); if (b.site) desk.change(b.domain, b.site); }, mark: (b) => { desk.mark(b.domain, b); },
-    everyone: () => { desk.everyone().catch(console.error); },
+    everyone: (b) => { desk.everyone(b?.by).catch(console.error); },
   };
   return async (req, res) => {
     const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type === 'font/woff2' ? type : `${type}; charset=utf-8`, 'cache-control': type === 'font/woff2' ? 'max-age=604800' : 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
