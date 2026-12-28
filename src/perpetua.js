@@ -39,7 +39,7 @@ export class Perpetua {
   /** The full review: measure first, then decide. */
   async review() {
     const f = this.file; this.note('perpetua', 'Starts the full review', 'step');
-    await Promise.all([f.answers().catch((e) => { if (['stopped'].includes(e.code)) throw e; this.note('listener', `Could not ask today: ${e.message}`, 'back'); }), f.crawl()]); await f.links(); this.desk.checkLive(f); await this.desk.places(f);
+    await Promise.all([f.answers().catch((e) => { if (['stopped'].includes(e.code)) throw e; this.note('listener', `Could not ask today: ${e.message}`, 'back'); }), f.crawl()]); await f.links(); this.desk.checkLive(f); await this.desk.outside?.(); await this.desk.places(f);
     return this.lead(`Today's review. The measuring is done; the results are above. Decide who goes out, then put at most ${this.room()} new orders on the desk, and tell the owner what you found.`, { review: true });
   }
   room() { const s = this.file.set, waiting = this.desk.work().filter((w) => w.status === 'proposed').length; return Math.max(0, Math.min(s.new_work, s.open_work - waiting)); }

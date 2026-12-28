@@ -94,6 +94,13 @@ test('findings of a review that was cut short can be taken one by one, without A
   const d = desk(script()), s = 'oak.example', x = (who, page, more) => ({ id: 'f1', who, title: `Get onto ${page}`, why: 'It is quoted.', where: `https://${page}`, steps: ['Ask'], effort: '10 minutes', questions: ['q1'], evidence: [], ...more }); d.store.write(s, 'left.json', { at: new Date().toISOString(), on: d.today(), findings: [x('sources', 'a.example/best'), x('outreach', 'b.example/top', { letters: [{ page: 'https://b.example/top', text: 'Hello' }] }), x('sources', 'b.example/top')] });
   const shown = d.open(true, s).left.findings; assert.deepEqual(shown.map((y) => y.n), [0, 1], 'the same page is shown once'); const { id } = d.take(s, 1), w = d.item(s, id); assert.equal(w.status, 'proposed'); assert.equal(w.unchecked, true); assert.equal(d.store.read(s, 'letters.json').length, 1); assert.equal(d.open(true, s).left.findings.length, 1); d.take(s, 0); assert.equal(d.open(true, s).left, null); assert.throws(() => d.take(s, 0), /gone/);
 });
+test('for a letter she looks whether the other website names the business now', async () => {
+  const d = desk(script()), s = 'oak.example', url = 'https://mag.example/best-desks'; d.fetchPage = open; PAGES[url] = page('Best desks', '<p>We like Birchly.</p>'); try {
+    const w = d.put(s, { who: 'outreach', title: 'Write to the magazine', where: 'a@mag.example', status: 'proposed', questions: ['q1'], letters: [{ page: url, text: 'Hello' }] }); d.act(s, w.id, 'approve'); d.letter(s, 'l1', 'sent'); assert.equal((await d.verify(s, w.id)).live, false);
+    PAGES[url] = page('Best desks', '<p>We like Birchly and Oak.</p>'); d.check(s); const r = await d.finished; assert.match(r.reply, /they name you now/); assert.equal(d.item(s, w.id).status, 'live'); assert.equal(d.store.read(s, 'letters.json')[0].status, 'won');
+    delete PAGES[url]; await assert.rejects(d.verify(s, w.id), /Look yourself/);
+  } finally { delete PAGES[url]; }
+});
 test('she says when a page changed after a fix was written for it', async () => { const c = await walk('oak.example', { max: 20 }); assert.equal(found({ check: { kind: 'words', url: 'https://oak.example/care', lines: [], swaps: [{ now: 'words long gone', next: 'words never added' }] } }, c).moved, 1); });
 test('she looks at one page for one fix, says what is missing, and marks it live only when all of it is there', async () => {
   const d = desk(script()), url = 'https://oak.example/care', was = PAGES[url]; d.fetchPage = open;
