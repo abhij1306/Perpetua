@@ -2,7 +2,7 @@
 import { crawl } from './crawl.js'; import { inspect, summary } from './health.js'; import { linkReport, linkMap } from './links.js'; import { index, searchOwn } from './coverage.js'; import { cited } from './cited.js'; import { domainOf } from './web.js'; import { rivalsOf } from './settings.js';
 const once = (o, k, f) => (o[k] ??= f().catch((e) => { delete o[k]; throw e; }));
 export class CaseFile {
-  constructor({ site, set, web, ears, note, saved = {}, keep = () => {}, walk = crawl }) { Object.assign(this, { site, set, web, ears, note, saved, keep, walk, doing: {} }); this.rivals = rivalsOf(set.rivals); }
+  constructor({ site, set, web, ears, note, demand, saved = {}, keep = () => {}, walk = crawl }) { Object.assign(this, { site, set, web, ears, note, demand, saved, keep, walk, doing: {} }); this.rivals = rivalsOf(set.rivals); }
   /** For the plain-code parts that look for names in a text. */
   get who() { return { ...this.site, competitors: this.rivals.map((r) => r.name), country: this.set.country, language: this.set.language }; }
   crawl() { return once(this.doing, 'crawl', async () => {
@@ -20,6 +20,9 @@ export class CaseFile {
     for (const r of readings.filter((x) => x.measured)) this.web.keep(`answer:${r.question}:${r.engine}`, r.answer);
     this.readings = readings; this.cited = await cited(this.web, readings, this.who, { note: this.note }); return readings;
   }); }
+  /** Keyword research outlives a run: each search, the page that should answer it, and how things stand. */
+  get map() { return this.mapped ?? this.saved.keywords; }
+  setMap(rows) { const fresh = new Set(rows.map((r) => r.search)), old = (this.map?.rows ?? []).filter((r) => !fresh.has(r.search)); this.mapped = { date: this.site.today, volumes: rows.some((r) => r.volume != null) || old.some((r) => r.volume != null), rows: [...rows, ...old].slice(0, 60) }; this.keep('keywords', this.mapped); return this.mapped; }
   /** What changed on competitors' main pages since they were last read. */
   async neighbours() { return once(this.doing, 'rivals', async () => {
     const before = this.saved.rivals ?? {}, next = { ...before }, out = [];

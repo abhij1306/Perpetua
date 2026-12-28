@@ -2,7 +2,7 @@
 
 People ask AI what to buy, and AI names somebody else. Perpetua finds out why, and what to do about it.
 
-She runs a small private bureau for any website: ten specialists, one desk, one short list of work. Give her an address. She reads the site, works out its buyers and competitors, and picks the questions buyers ask. After that she does a full review every morning, and any job you give her in your own words. Her people come back with proof, a second opinion argues against them, and what survives lands on your desk as a work order with the finished words in it. You approve, send back or refuse.
+She runs a small private bureau for any website: eleven specialists, one desk, one short list of work. Give her an address. She reads the site, works out its buyers and competitors, and picks the questions buyers ask. After that she does a full review every morning, and any job you give her in your own words. Her people come back with proof, a second opinion argues against them, and what survives lands on your desk as a work order with the finished words in it. You approve, send back or refuse.
 
 She is an answer engine optimization (AEO) and SEO agent that runs on a [Fly.io Sprite](https://fly.io/sprites).
 
@@ -14,6 +14,7 @@ Perpetua is the lead agent. She decides who goes out and with what question, sen
 |---|---|---|
 | The Inspector | Site health | Walks every page: status, robots.txt of each host, noindex, canonicals, sitemap, empty HTML, duplicates, headings, speed |
 | The Switchboard | Internal links | The full link map, forgotten and buried pages, and the exact sentences that could carry a link |
+| The Canvasser | Keyword research | What buyers really type into Google, which page should answer each search, and which searches have no page |
 | The Librarian | Content gaps | Grades your pages against buyer questions, and writes the missing section |
 | The Sign Painter | Titles and descriptions | Rewrites them page by page, checked for length and duplicates |
 | The Registrar | Structured data | JSON-LD that parses and says only what the page says |
@@ -52,13 +53,13 @@ Claude does the judging, and a full review costs about $2. Before each call the 
 
 ## Run your own
 
-You need a Sprite and connectors on it: **Claude or Gemini** (or both), **SerpApi**, **Tavily** and **Pinecone**. The Sprites gateway adds the keys, so none are stored here.
+You need a Sprite and connectors on it: **Claude or Gemini** (or both), **SerpApi**, **Tavily** and **Pinecone**. Keyword research also needs a Custom API connector to **DataForSEO** (base `https://api.dataforseo.com`). The Sprites gateway adds the keys, so none are stored here.
 
 ```sh
 SPRITES_TOKEN=... scripts/deploy.sh my-sprite
 ```
 
-That starts two services. `http` (8080) is for visitors: they read the websites you made public, and can put one question about any website at the walk-in counter. The counter never uses Claude, has its own small daily allowance (`WALKINS_A_DAY`, `VISITOR_GEMINI_A_DAY`, `VISITOR_GOOGLE_A_DAY`), and forgets each inquiry after an hour. `desk` (3000) is yours: Fly.io lets only your organization's admins in.
+That starts two services. `http` (8080) is for visitors: they read the websites you made public, and can put one question about any website at the walk-in counter. The counter never uses Claude, has its own small daily allowance (`WALKINS_A_DAY`, `VISITOR_GEMINI_A_DAY`, `VISITOR_GOOGLE_A_DAY`, `VISITOR_GOOGLE_IN_ALL`, `VISITOR_DATAFORSEO_A_DAY_USD`, `VISITOR_DATAFORSEO_TOTAL_USD`), and forgets each inquiry after an hour. `desk` (3000) is yours: Fly.io lets only your organization's admins in.
 
 For the daily run, add an automation inside the Sprite. The settings page moves its clock:
 

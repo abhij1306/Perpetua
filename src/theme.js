@@ -7,6 +7,7 @@ export const FAMILY = {
   listener: { name: 'The Listening Post', job: 'AI answers', line: 'Asks AI assistants what your buyers ask, and writes down who gets named.' },
   site: { name: 'The Inspector', job: 'Site health', line: 'Walks every page and reports what is broken, blocked or missing.' },
   links: { name: 'The Switchboard', job: 'Internal links', line: 'Connects pages that should know each other, down to the exact sentence.' },
+  keywords: { name: 'The Canvasser', job: 'Keyword research', line: 'Finds what buyers type into Google, and which of your pages should answer.' },
   content: { name: 'The Librarian', job: 'Content gaps', line: 'Checks which buyer questions your pages answer, and drafts what is missing.' },
   pages: { name: 'The Sign Painter', job: 'Titles and descriptions', line: 'Rewrites the lines people and machines see first.' },
   schema: { name: 'The Registrar', job: 'Structured data', line: 'Files machine-readable papers for what is really on the page.' },
@@ -19,4 +20,4 @@ export const FAMILY = {
   sceptic: { name: 'The Sceptic', job: 'Second opinion', line: 'Argues against every proposal before you see it.' },
   tally: { name: 'The Bookkeeper', job: 'Results', line: 'Checks whether finished work is live, and whether it helped.' },
 };
-export const EXPERTS = ['site', 'links', 'content', 'pages', 'schema', 'sources', 'outreach', 'rivals', 'facts', 'buyers'];
+export const EXPERTS = ['site', 'links', 'keywords', 'content', 'pages', 'schema', 'sources', 'outreach', 'rivals', 'facts', 'buyers'];

@@ -1,13 +1,14 @@
 // Perpetua, the lead agent. She takes a job in plain words or does the daily review, sends the right people, weighs what they bring, and puts few, good orders on the desk.
-import { VOICE, FAMILY, EXPERTS } from './theme.js'; import { Crew, JOBS, RULES, shape, tools, answersText } from './experts.js'; import { tally } from './listen.js'; import { SETTINGS } from './settings.js'; import { STATES } from './work.js';
+import { VOICE, FAMILY, EXPERTS } from './theme.js'; import { Crew, JOBS, RULES, shape, tools, answersText } from './experts.js'; import { tally } from './listen.js'; import { SETTINGS } from './settings.js'; import { STATES } from './work.js'; import { mapText } from './demand.js';
 const { S, B, A, O } = shape;
 const ROLE = `${VOICE}
 
-You lead ten specialists. Your job is the whole job of getting this website found, named and trusted, and keeping one short list of work for its owner.
+You lead eleven specialists. Your job is the whole job of getting this website found, named and trusted, and keeping one short list of work for its owner.
 
 How you work:
 - Read what was measured. Decide what matters most for what this owner wants. Then send the people who can test that, several at once when their errands do not depend on each other. Ask each a sharp question with the address, question or finding it is about. Send someone again when the reply is thin.
 - Weigh findings from different people against each other. A page that turns crawlers away matters more than its title. A buried page that answers a lost question matters more than one nobody asks about. Join findings that belong together, and drop the rest.
+- Keyword research says which searches matter and which page should answer each. Send that specialist before content, titles or links when the map is missing or weeks old, and give the others the search and the page by name. It is a tool for the work, never a list for the owner.
 - Orders are for things worth the owner's time this week, for free. A few good ones beat a long list of tips. Nothing is a real answer when nothing is worth doing.
 - Look in your memory before you order something. Do not repeat what the owner refused or what changed nothing, unless something is different now.
 - Measurements marked as measured are facts. What an expert concluded is an opinion with proof. Say which is which when it matters.
@@ -27,9 +28,10 @@ export class Perpetua {
     if (f.readings) out.push(`AI answers, asked today:\n${Object.entries(t).map(([e, x]) => `- ${e}: this business named in ${x.named} of ${x.asked}, its site cited in ${x.cited}; competitors: ${Object.entries(x.competitors).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}`).join(', ') || 'none'}`).join('\n')}\n\n${answersText(f, 900)}\n\nPages Google cited where this business was left out:\n${f.cited.map((p) => `- ${p.url} (${p.questions.join(', ')}): ${p.owner ? `belongs to ${p.owner}` : !p.opened ? 'could not be read' : `${p.named ? 'names' : 'does not name'} this business; names ${p.competitors.join(', ') || 'no known competitor'}`}`).join('\n') || 'none'}`);
     if (f.c) out.push(`The site, walked ${f.c.at}: ${JSON.stringify(f.health)}\nProblems: ${f.issues.map((i) => `${i.rule} [${i.level}] ${i.pages.length}`).join(', ') || 'none'}`);
     if (f.linked) out.push(`Internal links: ${f.linked.pages} pages, ${f.linked.links} links. Forgotten ${f.linked.forgotten.length}, only in menus ${f.linked.menu_only.length}, one or two links in text ${f.linked.weak.length}, buried ${f.linked.buried.length}.`);
+    if (f.map) out.push(mapText(f.map));
     return out.join('\n\n') || `Nothing has been measured in this run yet.\n${this.desk.last()}`;
   }
-  roster() { const s = this.file.set; return EXPERTS.map((k) => `- ${k} (${FAMILY[k].job}): ${JOBS[k].does}${s[`team_${k}`] === 'off' ? ' [SWITCHED OFF by the owner]' : s[`team_${k}`] === 'always' ? ' [goes out on every review]' : ''}`).join('\n'); }
+  roster() { const s = this.file.set; return EXPERTS.map((k) => `- ${k} (${FAMILY[k].job}): ${JOBS[k].does}${s[`team_${k}`] === 'off' ? ' [SWITCHED OFF by the owner]' : k === 'keywords' && !this.file.demand?.dataforseo ? ' [cannot work: DataForSEO is not connected]' : s[`team_${k}`] === 'always' ? ' [goes out on every review]' : ''}`).join('\n'); }
 
   /** The daily round: measure first, then decide. */
   async review() {
@@ -41,6 +43,7 @@ export class Perpetua {
 
   async lead(message, { review = false, said = [] } = {}) {
     const f = this.file, { note, crew, desk } = this, went = new Set(), checked = new Map(), put = []; let recalled = !this.memory, pushed = false, heard = false; const least = EXPERTS.filter((k) => f.set[`team_${k}`] === 'always'), room = review ? this.room() : 6;
+    if (!f.demand?.dataforseo) { const i = least.indexOf('keywords'); if (i >= 0) least.splice(i, 1); }
     const list = [
       { name: 'send', description: 'Sends one specialist on an errand. Returns a report with checked proof, and findings you can turn into orders. Call it several times in one step to send several people at once.', parameters: O({ who: { type: 'string', enum: EXPERTS }, errand: S('A sharp question or task, with the addresses and questions it concerns') }), run: async ({ who, errand }) => { if (went.size && [...went].length >= 14) throw new Error('Fourteen errands are enough for one run. Decide with what you have.'); went.add(`${who}#${went.size}`); return crew.send(who, errand); } },
       { name: 'measure', description: "Measures without anyone's opinion. answers: asks AI assistants the tracked questions. site: walks the whole site. links: the internal link map. competitors: reads their pages and compares with last time.", parameters: O({ what: { type: 'string', enum: ['answers', 'site', 'links', 'competitors'] } }), run: async ({ what }) => { if (what === 'competitors') return f.neighbours(); if (what === 'answers') await f.answers(); if (what === 'site') await f.crawl(); if (what === 'links') return f.links(); return this.measured(); } },
