@@ -8,7 +8,7 @@ export class WalkIns {
   constructor({ root, main, connect = discover, walk = crawl, fetchPage, send }) {
     Object.assign(this, { main, connect, walk, fetchPage, send, runs: new Map(), busy: null, seen: new Map() });
     this.own = new Budget(join(root, 'visitors.json'), { caps: { walks: cap('WALKINS_A_DAY', 80), gemini: cap('VISITOR_GEMINI_A_DAY', 90), google: cap('VISITOR_GOOGLE_A_DAY', 14) }, ever: { google: cap('VISITOR_GOOGLE_IN_ALL', 130) } });
-    this.kitty = new Kitty(join(root, 'visitors-dataforseo.json'), { aDay: cap('VISITOR_DATAFORSEO_A_DAY_USD', 0.5), total: cap('VISITOR_DATAFORSEO_TOTAL_USD', 5), today: () => this.own.today() });
+    this.kitty = new Kitty(join(root, 'visitors-dataforseo.json'), { aDay: cap('VISITOR_DATAFORSEO_A_DAY_USD', 0.5), total: cap('VISITOR_DATAFORSEO_TOTAL_USD', 4.6), today: () => this.own.today() });
   }
   /** Visitors spend from their own allowance first. What they use of Gemini also counts for the house, never the other way round. */
   budget() { const { own, main } = this; return { left: (k) => (k === 'gemini' ? Math.min(own.left(k), main.left(k)) : own.left(k)), spend: (k) => { if (k === 'gemini') { if (!main.left(k)) throw Object.assign(new Error("Today's free Gemini calls are used up."), { code: 'budget' }); own.spend(k); main.spend(k); } else own.spend(k); } }; }
