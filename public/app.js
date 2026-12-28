@@ -101,7 +101,7 @@ function walked() {
   if (r.ended && r.problem) return [...out, h('div.hers', null, h('p', null, r.problem))];
   if (c?.all) out.push(h('h1.open', null, `${c.all === 1 ? 'One AI has' : `${c.all} AIs have`} answered. You came up `, mark(`${c.you ? times(c.you) : '0 times'}.`)), dots(c, S.file.site.name));
   out.push(...working(r, !r.ended, '')); if (r.reply) out.push(h('div.hers', null, md(r.reply)), h('div.chips', null, [['answers', 'Read the answers, word for word'], ['keywords', 'What people search for'], ['health', 'Your pages'], ['links', 'Your links']].filter(([k]) => (k === 'keywords' ? S.file?.keywords : k === 'answers' ? c?.all : true)).map(([k, t]) => h('button.chip', { type: 'button', onclick: () => look(k) }, t))));
-  return out;
+  for (const n of S.notes) out.push(n.mine && h('div.said', null, n.mine), n.text && h('div.hers', null, md(n.text))); if (S.asking) out.push(h('p.now', { role: 'status' }, h('i'), 'Let me look.')); return out;
 }
 /** Everything one job did, step by step, in the file "What I did". */
 function work() {
@@ -120,7 +120,7 @@ function work() {
 const counter = () => { Object.assign(S, { domain: null, file: null, run: null, walk: null, tab: null, order: null, notes: [], pinned: false }); draw(); };
 function counterForm() {
   const a = h('input', { id: 'addr', name: 'address', placeholder: 'example.com', required: true, inputmode: 'url', autocapitalize: 'none', autocomplete: 'url' });
-  return h('form.ask', { onsubmit: go(async () => { const { run } = await api('walkin', { address: a.value }); Object.assign(S, { walk: run, tab: null, file: null, order: null, pinned: true }); S.run = await api(`walkin?${q({ id: run })}`); S.domain = S.run.domain; draw(); follow(); }) }, h('label', { for: 'addr' }, 'Your website'), h('div.row', null, a, h('button.key.dark', null, 'Ask the AIs')), h('p.fine', null, 'Free. About a minute. Nothing is kept.'));
+  return h('form.ask', { onsubmit: go(async () => { const { run } = await api('walkin', { address: a.value }); Object.assign(S, { walk: run, tab: null, file: null, order: null, notes: [], asking: false, pinned: true }); S.run = await api(`walkin?${q({ id: run })}`); S.domain = S.run.domain; draw(); follow(); }) }, h('label', { for: 'addr' }, 'Your website'), h('div.row', null, a, h('button.key.dark', null, 'Ask the AIs')), h('p.fine', null, 'Free. About a minute. Nothing is kept.'));
 }
 function newFile() {
   const a = h('input', { id: 'addr', name: 'address', placeholder: 'example.com', required: true, inputmode: 'url', autocapitalize: 'none' }), b = h('textarea', { id: 'hint', rows: 3, placeholder: 'Optional. We sell to dentists, mostly in Spain.' });
@@ -131,16 +131,23 @@ function newFile() {
 const QUICK = { 'Do the full review': () => api('review', { domain: S.domain }), 'Is my work live?': () => api('check', { domain: S.domain }), 'Ask AI again': () => api('listen', { domain: S.domain }) };
 function slip() {
   const f = $('#slip'), run = S.view.running, mine = run && run.domain === S.domain, old = f.querySelector('textarea'), text = old?.value ?? '', on = document.activeElement === old && old; f.hidden = !S.domain; if (f.hidden) return;
+  if (S.walk && S.run?.ended && !S.run.problem) return chat(f, text, on);
   if (!S.view.owner) return f.replaceChildren(S.view.walkins ? h('button.key.dark', { type: 'button', onclick: counter }, S.walk ? 'Try another site' : 'Try your own site') : h('p.fine', null, 'You are looking in. Only the owner can give me jobs.'));
   const t = h('textarea', { rows: 1, 'aria-label': 'Write to Perpetua', placeholder: mine ? 'Correct me, or ask' : 'Give me a goal, or ask', value: text, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } }, oninput: grow }), last = S.file?.runs.at(-1), next = last?.started >= S.since && last.next?.length ? last.next : ['Do the full review', 'What did competitors change?', 'Is my work live?', 'Ask AI again'];
   f.onsubmit = go(async () => { if (t.value.trim()) { const v = t.value; t.value = ''; try { await say(v); } catch (e) { $('#slip textarea').value = v; throw e; } } });
   f.replaceChildren(...[!run && short() && h('p.short', null, short(), ' ', tip('Walking your site, checking fixes and asking ChatGPT and Google still work. For the rest, free Gemini stands in while it lasts today, and it judges less well. You can ask me to change the limit.')), !run && h('div.jobs', null, next.map((label) => h('button', { type: 'button', onclick: go(() => say(label)) }, label))), h('div.box', null, t, mine && h('button.key', { type: 'button', disabled: run.stopping, onclick: go(async () => { await api('stop', {}); await refresh(); }) }, run.stopping ? 'Stopping' : 'Stop'), h('button.key.dark', null, 'Send'))].filter(Boolean)); if (on) t.focus();
 }
+/** A visitor's side of the talk, once she is back. */
+function chat(f, text, on) {
+  const t = h('textarea', { rows: 1, 'aria-label': 'Write to Perpetua', placeholder: 'Ask me about it', value: text, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } }, oninput: grow }), put = async (words) => { if (S.asking || !words.trim()) return; const id = S.walk; S.asking = true; tell(words); slip(); try { const r = await api('walkask', { id, text: words }); if (S.walk !== id) return; S.asking = false; tell(null, r.text); if (r.show && wide()) look(r.show); } catch (e) { S.asking = false; tell(null, e.message); } finally { S.asking = false; slip(); thread(); } };
+  f.onsubmit = (e) => { e.preventDefault(); const v = t.value; t.value = ''; put(v); }; const first = !S.notes.length && ['What should I fix first?', 'Write me the paragraph that is missing', 'Why them and not me?'];
+  f.replaceChildren(h('div.jobs', null, [...(first || []).map((x) => h('button', { type: 'button', onclick: () => put(x) }, x)), h('button', { type: 'button', onclick: counter }, 'Try another site')]), h('div.box', null, t, h('button.key.dark', { disabled: !!S.asking }, 'Send'))); if (on) t.focus();
+}
 const grow = (e) => { e.target.style.height = '46px'; e.target.style.height = `${Math.min(180, e.target.scrollHeight + 2)}px`; };
 async function say(text) { const { run } = await (S.view.running ? null : QUICK[text]?.()) ?? await api('ask', { domain: S.domain, text }); await started(run); }
 async function started(id) { S.pinned = true; await refresh(); await openRun(id); if (!wide()) shut(); }
 /** A word between you and her that is no job: a press on a button, and what she answers. */
-const tell = (mine, text) => { S.notes.push({ at: new Date().toISOString(), mine, text }); S.pinned = true; if (!wide() && !text) return; thread(); };
+const tell = (mine, text) => { S.notes.push({ at: new Date().toISOString(), mine, text }); S.pinned = true; thread(); };
 
 // ---- her files, opened beside the talk when they matter
 const wide = () => matchMedia('(min-width:901px)').matches, roll = (el) => (wide() || el?.closest('#side') ? el : document.scrollingElement), FILES = { orders: 'Fixes', answers: 'AI answers', keywords: 'Searches', health: 'Site health', links: 'Links', letters: 'Letters', work: 'What I did', settings: 'How I work for you' };

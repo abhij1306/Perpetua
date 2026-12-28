@@ -16,6 +16,12 @@ test('a walk-in learns who AI names instead, and the house pays nothing', async 
 test('with the allowance gone the walk still happens, and the memo says what is missing', async () => {
   const { w } = counter('x', { walks: 9, gemini: 0, google: 0 }), run = w.start('oak.example'); await w.done; const r = w.watch(run.id); assert.match(r.unasked, /used up until/); assert.match(r.reply, /no buyer question was asked/); assert.ok(r.file.health);
 });
+test('a visitor can talk to her about what she found, from that inquiry only and within limits', async () => {
+  const { w } = counter('For small homes, Pine & Co is the usual advice.', { walks: 9, gemini: 60, google: 0 }), run = w.start('oak.example'); await assert.rejects(w.talk(run.id, 'Why?'), /still looking|gone/); await w.done; const inner = w.send; let heard = ''; let n = 0;
+  w.send = async (url, o) => { const t = o?.body?.tools?.[0]?.functionDeclarations?.map((f) => f.name) ?? []; if (!t.includes('look_for')) return inner(url, o); heard = JSON.stringify(o.body.contents); return n++ ? say('answer', { text: 'Say small homes on the front page.', show: 'health' }) : say('look_for', { words: 'oak desks' }); };
+  assert.deepEqual(await w.talk(run.id, 'What first?'), { text: 'Say small homes on the front page.', show: 'health' }); assert.match(heard, /Pine & Co is the usual advice/); assert.match(heard, /What first/); await assert.rejects(w.talk('nope', 'x'), /gone/); await assert.rejects(w.talk(run.id, ' '), /Ask me/);
+  for (let i = 0; i < 7; i++) await w.talk(run.id, 'And?'); await assert.rejects(w.talk(run.id, 'And?'), /Eight questions/);
+});
 test('one visitor has six tries a day, and inside addresses are refused', async () => {
   const { w } = counter('x', { walks: 99, gemini: 0, google: 0 }); for (const a of ['localhost', '127.0.0.1', '', 'http://[::1]/']) assert.throws(() => w.start(a), /not a website/, a); for (let i = 0; i < 6; i++) { w.start('oak.example', 'me'); await w.done; } assert.throws(() => w.start('oak.example', 'me'), /Six inquiries/); w.start('oak.example', 'you'); await w.done;
 });

@@ -25,9 +25,10 @@ export function handler(desk, owner, walkins) {
         if (path === '/api/open') return send(200, desk.open(owner, q.get('domain'))); if (path === '/api/run') return send(200, desk.watch(owner, q.get('domain'), q.get('id'), +q.get('since') || 0));
         const f = path === '/' ? 'index.html' : path.slice(1); if (FILES.has(f)) { const file = await packed(f); return send(200, file.raw, TYPES[f.split('.').pop()], file); } return send(404, { error: 'Nothing here.' });
       }
-      const act = path.startsWith('/api/') && Object.hasOwn(acts, path.slice(5)) && acts[path.slice(5)]; const visit = req.method === 'POST' && path === '/api/walkin' && walkins; if (!visit && (req.method !== 'POST' || !owner || !act)) return send(404, { error: 'Nothing here.' });
+      const act = path.startsWith('/api/') && Object.hasOwn(acts, path.slice(5)) && acts[path.slice(5)]; const visit = req.method === 'POST' && ['/api/walkin', '/api/walkask'].includes(path) && walkins; if (!visit && (req.method !== 'POST' || !owner || !act)) return send(404, { error: 'Nothing here.' });
       if (!/^application\/json/.test(req.headers['content-type'] ?? '') || !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'])) return send(403, { error: 'Only from this page.' });
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 40_000) return send(413, { error: 'Too long.' }); }
+      if (visit && path === '/api/walkask') { const b = JSON.parse(raw || '{}'); return send(200, { ok: true, ...await walkins.talk(b.id, b.text) }); }
       if (visit) return send(200, { ok: true, run: walkins.start(JSON.parse(raw || '{}').address, String(req.headers['fly-client-ip'] ?? req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0].trim()).id });
       const run = await act(JSON.parse(raw || '{}')); send(200, { ok: true, ...(run && typeof run === 'object' ? run : { run }) });
     } catch (e) { send(400, { error: e.message }); }
